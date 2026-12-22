@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Farelytics Streamlit Dashboard
+Farelytics Streamlit Dashboard - redBus-like Landing Page Flow
 Deploy free on: https://streamlit.io/cloud
 """
 
@@ -14,49 +14,221 @@ from supabase import create_client
 
 # Page config
 st.set_page_config(
-    page_title="Farelytics - Bus Fare Monitor",
+    page_title="Farelytics - Smart Bus Fare Predictions",
     page_icon="🚌",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
 # Custom CSS
 st.markdown("""
 <style>
-    .metric-card {
+    /* Hide default Streamlit elements */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    header {visibility: hidden;}
+
+    /* Landing page styles */
+    .landing-container {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+    }
+    .landing-title {
+        font-size: 3rem;
+        font-weight: 800;
         background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        padding: 1rem;
-        border-radius: 10px;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        text-align: center;
+        margin-bottom: 0.5rem;
+    }
+    .landing-subtitle {
+        text-align: center;
+        color: #666;
+        font-size: 1.2rem;
+        margin-bottom: 2rem;
+    }
+    .search-card {
+        background: white;
+        border-radius: 16px;
+        padding: 2rem;
+        box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+        border: 1px solid #f0f0f0;
+    }
+    .search-input {
+        font-size: 1.1rem;
+        padding: 0.75rem 1rem;
+        border: 2px solid #e0e0e0;
+        border-radius: 8px;
+        width: 100%;
+        transition: border-color 0.2s;
+    }
+    .search-input:focus {
+        border-color: #667eea;
+        outline: none;
+    }
+    .search-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
         color: white;
+        font-size: 1.2rem;
+        font-weight: 600;
+        padding: 1rem 2rem;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        width: 100%;
+        transition: transform 0.1s;
+    }
+    .search-btn:hover {
+        transform: translateY(-2px);
+    }
+
+    /* Results page styles */
+    .bus-card {
+        background: white;
+        border-radius: 12px;
+        padding: 1.25rem;
+        margin: 0.75rem 0;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        border: 1px solid #f0f0f0;
+        transition: box-shadow 0.2s, transform 0.1s;
+    }
+    .bus-card:hover {
+        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        transform: translateY(-2px);
+    }
+    .recommendation-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.4rem 0.8rem;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+    .badge-book { background: #d4edda; color: #155724; }
+    .badge-wait { background: #fff3cd; color: #856404; }
+    .badge-monitor { background: #cfe2f3; color: #004085; }
+    .confidence-bar {
+        height: 6px;
+        border-radius: 3px;
+        background: #e0e0e0;
+        overflow: hidden;
+    }
+    .confidence-fill {
+        height: 100%;
+        border-radius: 3px;
+        transition: width 0.5s ease;
+    }
+    .fill-high { background: #00cc44; }
+    .fill-medium { background: #ffaa00; }
+    .fill-low { background: #ff4b4b; }
+
+    .results-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    .filter-section {
+        display: flex;
+        gap: 1rem;
+        margin-bottom: 1.5rem;
+        flex-wrap: wrap;
+    }
+    .filter-select {
+        padding: 0.5rem 1rem;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+        background: white;
+    }
+
+    .bus-row {
+        display: grid;
+        grid-template-columns: 2.5fr 1fr 1fr 1fr 1.5fr;
+        gap: 1rem;
+        align-items: center;
+        padding: 1rem;
+        background: white;
+        border-radius: 10px;
+        margin: 0.5rem 0;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        border: 1px solid #f0f0f0;
+    }
+    .bus-info h4 { margin: 0; font-size: 1.1rem; }
+    .bus-info p { margin: 0.25rem 0; color: #666; font-size: 0.9rem; }
+    .fare-display { font-size: 1.5rem; font-weight: 700; color: #333; }
+    .seats-display { color: #666; }
+    .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 0.6rem 1.2rem;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .btn-secondary {
+        background: white;
+        color: #667eea;
+        border: 2px solid #667eea;
+        padding: 0.6rem 1.2rem;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .btn-alert {
+        background: #fff3cd;
+        color: #856404;
+        border: none;
+        padding: 0.6rem 1.2rem;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    /* Detail page */
+    .detail-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 1.5rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid #f0f0f0;
+    }
+    .back-btn {
+        background: white;
+        color: #667eea;
+        border: 2px solid #667eea;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .stat-card {
+        background: white;
+        border-radius: 12px;
+        padding: 1.25rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        border: 1px solid #f0f0f0;
         text-align: center;
     }
-    .alert-card {
-        border-left: 4px solid #ff4b4b;
-        padding: 1rem;
-        margin: 0.5rem 0;
-        background: #fff5f5;
-        border-radius: 5px;
-    }
-    .success-card {
-        border-left: 4px solid #00cc44;
-        padding: 1rem;
-        margin: 0.5rem 0;
-        background: #f0fff4;
-        border-radius: 5px;
-    }
-    .wait-card {
-        border-left: 4px solid #ffaa00;
-        padding: 1rem;
-        margin: 0.5rem 0;
-        background: #fffbf0;
-        border-radius: 5px;
-    }
-    .stButton>button {
-        width: 100%;
-    }
-    div[data-testid="stExpander"] summary {
-        font-size: 1.1rem;
-        font-weight: 600;
+    .stat-value { font-size: 2rem; font-weight: 700; color: #333; }
+    .stat-label { color: #666; font-size: 0.9rem; margin-top: 0.25rem; }
+
+    /* Sidebar */
+    .sidebar-content { padding: 1rem; }
+
+    /* Animations */
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: fadeIn 0.4s ease-out; }
+
+    /* Mobile responsive */
+    @media (max-width: 768px) {
+        .bus-row { grid-template-columns: 1fr; gap: 0.5rem; }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -78,15 +250,9 @@ supabase = get_supabase()
 
 # ===== DATA FETCHING =====
 @st.cache_data(ttl=300)  # Cache for 5 minutes
-def fetch_routes():
+def fetch_all_routes():
     """Fetch all active monitored routes."""
     response = supabase.table('monitored_routes').select('*').eq('is_active', True).order('journey_date').execute()
-    return pd.DataFrame(response.data) if response.data else pd.DataFrame()
-
-@st.cache_data(ttl=300)
-def fetch_all_routes():
-    """Fetch all routes (including inactive)."""
-    response = supabase.table('monitored_routes').select('*').order('journey_date').execute()
     return pd.DataFrame(response.data) if response.data else pd.DataFrame()
 
 @st.cache_data(ttl=300)
@@ -121,12 +287,12 @@ def fetch_recommendations(service_ids):
     return pd.DataFrame(response.data) if response.data else pd.DataFrame()
 
 @st.cache_data(ttl=300)
-def fetch_alerts(user_email=None):
+def fetch_alerts(user_email):
     """Fetch user alerts."""
-    if user_email:
-        response = supabase.table('alerts').select('*').eq('user_email', user_email).eq('is_active', True).order('created_at', desc=True).execute()
-    else:
-        response = supabase.table('alerts').select('*').eq('is_active', True).order('created_at', desc=True).execute()
+    if not user_email:
+        return pd.DataFrame()
+
+    response = supabase.table('alerts').select('*').eq('user_email', user_email).eq('is_active', True).order('created_at', desc=True).execute()
     return pd.DataFrame(response.data) if response.data else pd.DataFrame()
 
 # ===== DATABASE OPERATIONS =====
@@ -144,7 +310,7 @@ def add_route(source, destination, journey_date, country="India"):
     except Exception as e:
         return False, str(e)
 
-def add_alert(user_email, route_id, service_id, target_price, alert_type="price_drop"):
+def add_alert(user_email, route_id, service_id, target_price, alert_type="price_below"):
     """Add a price alert for a specific bus service."""
     try:
         result = supabase.table('alerts').insert({
@@ -200,139 +366,170 @@ def format_price_change(current, previous):
         return f"{pct:.1f}% 📉", "green"
     return "0% ➡️", "gray"
 
-# ===== MAIN APP =====
-def main():
-    # Initialize session state
-    if 'page' not in st.session_state:
-        st.session_state.page = "monitor"
-    if 'user_email' not in st.session_state:
-        st.session_state.user_email = ""
+def get_badge_class(rec):
+    return {'BOOK NOW': 'badge-book', 'WAIT': 'badge-wait', 'MONITOR': 'badge-monitor'}.get(rec, 'badge-monitor')
 
-    # Sidebar
-    st.sidebar.title("🚌 Farelytics")
-    st.sidebar.caption("Bus Fare Tracking & Prediction")
+def get_badge_icon(rec):
+    return {'BOOK NOW': '✅', 'WAIT': '⏳', 'MONITOR': '📊'}.get(rec, '📊')
 
-    # User email for alerts
-    st.session_state.user_email = st.sidebar.text_input(
-        "📧 Your Email (for alerts)",
-        value=st.session_state.user_email,
-        placeholder="your@email.com",
-        help="Enter email to receive price alerts"
-    )
+def get_confidence_class(conf):
+    if conf >= 70: return 'fill-high'
+    elif conf >= 50: return 'fill-medium'
+    return 'fill-low'
 
-    # Navigation
-    st.sidebar.markdown("---")
-    page = st.sidebar.radio(
-        "Navigation",
-        ["🏠 Monitor", "➕ Add Route", "🔍 Search & Alert", "🔔 My Alerts"],
-        index=["monitor", "add_route", "search", "alerts"].index(st.session_state.page)
-    )
-    st.session_state.page = ["monitor", "add_route", "search", "alerts"][["🏠 Monitor", "➕ Add Route", "🔍 Search & Alert", "🔔 My Alerts"].index(page)]
+# ===== SESSION STATE INIT =====
+def init_session_state():
+    """Initialize session state variables."""
+    defaults = {
+        'page': 'landing',  # landing, results, detail
+        'search_source': '',
+        'search_dest': '',
+        'search_date': date.today() + timedelta(days=1),
+        'selected_route_id': None,
+        'selected_service_id': None,
+        'user_email': '',
+        'search_submitted': False,
+    }
+    for key, val in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = val
 
-    # Auto-refresh
-    st.sidebar.markdown("---")
-    auto_refresh = st.sidebar.checkbox("Auto-refresh (5 min)", value=True)
-    if auto_refresh:
-        st.sidebar.caption("Data refreshes every 5 minutes")
+# ===== PAGE COMPONENTS =====
+def render_landing_page():
+    """Landing page - redBus style search"""
+    st.markdown("""
+    <div class="landing-container animate-in">
+        <h1 class="landing-title">🚌 Farelytics</h1>
+        <p class="landing-subtitle">Smart bus fare predictions — Know when to book, when to wait</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-    if st.sidebar.button("🔄 Refresh Now"):
-        st.cache_data.clear()
-        st.rerun()
+    st.markdown('<div class="search-card animate-in">', unsafe_allow_html=True)
 
-    # Pipeline status
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("**Pipeline Status**")
-    st.sidebar.caption("Runs every 2 hours (UTC)")
-    st.sidebar.caption("Last run: Check GitHub Actions")
+    with st.form("search_form"):
+        col1, col2, col3 = st.columns([2.5, 2.5, 1.5])
+        with col1:
+            source = st.text_input("📍 From", placeholder="e.g., Hyderabad", key="landing_source")
+        with col2:
+            dest = st.text_input("📍 To", placeholder="e.g., Tirupati", key="landing_dest")
+        with col3:
+            journey_date = st.date_input("📅 Date", min_value=date.today(), value=date.today() + timedelta(days=1))
 
-    # ===== PAGE: MONITOR =====
-    if st.session_state.page == "monitor":
-        show_monitor_page()
+        submitted = st.form_submit_button("🔍 Search Buses", use_container_width=True, type="primary")
 
-    # ===== PAGE: ADD ROUTE =====
-    elif st.session_state.page == "add_route":
-        show_add_route_page()
+        if submitted:
+            if not source or not dest:
+                st.error("Please enter both source and destination")
+            else:
+                st.session_state.search_source = source.strip()
+                st.session_state.search_dest = dest.strip()
+                st.session_state.search_date = journey_date.strftime('%Y-%m-%d')
+                st.session_state.page = 'results'
+                st.session_state.search_submitted = True
+                st.rerun()
 
-    # ===== PAGE: SEARCH & ALERT =====
-    elif st.session_state.page == "search":
-        show_search_page()
+    st.markdown('</div>', unsafe_allow_html=True)
 
-    # ===== PAGE: MY ALERTS =====
-    elif st.session_state.page == "alerts":
-        show_alerts_page()
+    # Features row
+    st.markdown("<br>", unsafe_allow_html=True)
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.markdown("""
+        <div style='text-align:center;padding:1.5rem;background:#f8f9fa;border-radius:12px;'>
+            <h3>🎯 Smart Predictions</h3>
+            <p style='color:#666'>BOOK NOW / WAIT / MONITOR with confidence scores</p>
+        </div>
+        """, unsafe_allow_html=True)
+    with col2:
+        st.markdown("""
+        <div style='text-align:center;padding:1.5rem;background:#f8f9fa;border-radius:12px;'>
+            <h3>📈 Price History</h3>
+            <p style='color:#666'>Track fare trends & volatility for every bus</p>
+        </div>
+        """, unsafe_allow_html=True)
+    with col3:
+        st.markdown("""
+        <div style='text-align:center;padding:1.5rem;background:#f8f9fa;border-radius:12px;'>
+            <h3>🔔 Price Alerts</h3>
+            <p style='color:#666'>Get notified when fares drop below your target</p>
+        </div>
+        """, unsafe_allow_html=True)
 
-# ===== PAGE: MONITOR =====
-def show_monitor_page():
-    st.title("🚌 Farelytics Dashboard")
-    st.caption("Real-time bus fare monitoring & price predictions")
+def render_results_page():
+    """Search results page with bus list and predictions"""
+    source = st.session_state.search_source
+    dest = st.session_state.search_dest
+    journey_date = st.session_state.search_date
 
-    # Fetch routes
-    routes_df = fetch_routes()
+    # Header with back button
+    col1, col2 = st.columns([1, 6])
+    with col1:
+        if st.button("← Back", key="back_to_landing"):
+            st.session_state.page = 'landing'
+            st.rerun()
+    with col2:
+        st.markdown(f"""
+        <div style='margin-top:0.5rem;'>
+            <h2 style='margin:0'>{source} → {dest}</h2>
+            <p style='margin:0;color:#666'>{journey_date}</p>
+        </div>
+        """, unsafe_allow_html=True)
 
-    if routes_df.empty:
-        st.warning("No active routes configured. Go to **➕ Add Route** to add routes.")
+    # Check if route exists in monitored routes
+    routes_df = fetch_all_routes()
+    matching = routes_df[
+        (routes_df['source'].str.lower() == source.lower()) &
+        (routes_df['destination'].str.lower() == dest.lower()) &
+        (routes_df['journey_date'] == journey_date)
+    ]
+
+    if matching.empty:
+        st.warning(f"Route {source} → {dest} on {journey_date} is not being monitored yet.")
+        if st.button("➕ Add to Monitoring & Search", type="primary"):
+            success, _ = add_route(source, dest, journey_date)
+            if success:
+                st.success("Route added! Fetching buses...")
+                st.cache_data.clear()
+                st.rerun()
+            else:
+                st.error("Failed to add route")
         return
 
-    # Route selector
-    route_options = {
-        f"{row['source']} → {row['destination']} ({row['journey_date']})": row['id']
-        for _, row in routes_df.iterrows()
-    }
+    route_id = matching.iloc[0]['id']
+    st.session_state.selected_route_id = route_id
 
-    selected_route_label = st.selectbox(
-        "Select Route",
-        options=list(route_options.keys()),
-        index=0
-    )
-    selected_route_id = route_options[selected_route_label]
-
-    # Get route info
-    route_info = routes_df[routes_df['id'] == selected_route_id].iloc[0]
-
-    # Fetch services for selected route
-    services_df = fetch_services(selected_route_id)
+    # Fetch services
+    services_df = fetch_services(route_id)
 
     if services_df.empty:
-        st.info("No bus services found for this route yet. Wait for next GitHub Actions run (every 2 hours).")
-        with st.expander("Debug: Check route in database"):
-            st.json(route_info.to_dict())
+        st.info("🚌 No bus services found yet. The monitoring runs every 2 hours. Check back soon!")
+        st.caption("GitHub Actions runs every 2 hours to fetch latest fares from redBus via Apify")
         return
 
-    # Fetch observations
+    # Fetch data
     service_ids = services_df['id'].tolist()
     obs_df = fetch_observations(service_ids)
     rec_df = fetch_recommendations(service_ids)
 
-    # ===== OVERVIEW METRICS =====
-    st.markdown("## 📊 Route Overview")
-
+    # ===== FILTERS & SORT =====
+    st.markdown("### 🔍 Filters & Sort")
     col1, col2, col3, col4 = st.columns(4)
-
     with col1:
-        st.metric("Route", f"{route_info['source']} → {route_info['destination']}")
-
+        price_filter = st.selectbox("Price Range", ["All", "Under ₹800", "₹800-1200", "₹1200-1600", "Above ₹1600"])
     with col2:
-        st.metric("Journey Date", str(route_info['journey_date']))
-
+        bus_type_filter = st.selectbox("Bus Type", ["All", "AC Sleeper", "AC Seater", "Non-AC Sleeper", "Non-AC Seater"])
     with col3:
-        st.metric("Services Found", len(services_df))
-
+        sort_by = st.selectbox("Sort By", ["Departure Time", "Price (Low to High)", "Price (High to Low)", "Recommendation"])
     with col4:
-        total_obs = len(obs_df) if not obs_df.empty else 0
-        st.metric("Total Observations", total_obs)
+        show_rec = st.selectbox("Recommendation", ["All", "🟢 BOOK NOW", "🟡 WAIT", "🔵 MONITOR"])
 
-    # ===== SERVICES TABLE =====
-    st.markdown("## 🚌 Bus Services & Current Fares")
-
+    # ===== MERGE DATA =====
+    # Get latest observations
     if not obs_df.empty:
-        # Get latest observation per service
         latest_obs = obs_df.sort_values('observed_at').groupby('bus_service_id').last().reset_index()
-
-        # Merge with services
         display_df = services_df.merge(
             latest_obs[['bus_service_id', 'fare', 'available_seats', 'observed_at', 'rating']],
-            left_on='id', right_on='bus_service_id',
-            how='left'
+            left_on='id', right_on='bus_service_id', how='left'
         )
     else:
         display_df = services_df.copy()
@@ -341,481 +538,559 @@ def show_monitor_page():
         display_df['observed_at'] = None
         display_df['rating'] = None
 
-    # Add recommendation
+    # Add recommendations
     if not rec_df.empty:
         latest_rec = rec_df.sort_values('created_at').groupby('bus_service_id').last().reset_index()
         display_df = display_df.merge(
             latest_rec[['bus_service_id', 'recommendation', 'confidence', 'reason']],
-            left_on='id', right_on='bus_service_id',
-            how='left',
-            suffixes=('', '_rec')
+            left_on='id', right_on='bus_service_id', how='left'
         )
     else:
-        # Add empty recommendation columns if no recommendations exist
         display_df['recommendation'] = None
         display_df['confidence'] = None
+        display_df['reason'] = None
 
-    # Format for display
-    display_cols = ['operator_name', 'service_identifier', 'bus_type', 'departure_time', 'arrival_time',
-                    'fare', 'available_seats', 'rating', 'recommendation', 'confidence']
+    # Apply filters
+    filtered_df = display_df.copy()
 
-    # Style the dataframe
-    def highlight_recommendation(val):
-        if val == 'BOOK NOW':
-            return 'background-color: #d4edda; color: #155724; font-weight: bold'
-        elif val == 'WAIT':
-            return 'background-color: #fff3cd; color: #856404; font-weight: bold'
-        elif val == 'MONITOR':
-            return 'background-color: #cfe2f3; color: #004085; font-weight: bold'
-        return ''
+    if price_filter != "All":
+        if price_filter == "Under ₹800":
+            filtered_df = filtered_df[filtered_df['fare'] < 800] if 'fare' in filtered_df else filtered_df
+        elif price_filter == "₹800-1200":
+            filtered_df = filtered_df[(filtered_df['fare'] >= 800) & (filtered_df['fare'] <= 1200)] if 'fare' in filtered_df else filtered_df
+        elif price_filter == "₹1200-1600":
+            filtered_df = filtered_df[(filtered_df['fare'] >= 1200) & (filtered_df['fare'] <= 1600)] if 'fare' in filtered_df else filtered_df
+        elif price_filter == "Above ₹1600":
+            filtered_df = filtered_df[filtered_df['fare'] > 1600] if 'fare' in filtered_df else filtered_df
 
-    st.dataframe(
-        display_df[display_cols].style.applymap(highlight_recommendation, subset=['recommendation']),
-        use_container_width=True,
-        hide_index=True
-    )
+    if bus_type_filter != "All":
+        filtered_df = filtered_df[filtered_df['bus_type'] == bus_type_filter]
 
-    # ===== PRICE HISTORY CHARTS =====
-    st.markdown("## 📈 Price History")
+    if show_rec != "All":
+        rec_map = {"🟢 BOOK NOW": "BOOK NOW", "🟡 WAIT": "WAIT", "🔵 MONITOR": "MONITOR"}
+        filtered_df = filtered_df[filtered_df['recommendation'] == rec_map[show_rec]]
 
-    if not obs_df.empty:
-        # Service selector for detailed view
-        service_labels = {}
-        for _, s in services_df.iterrows():
-            label = f"{s['operator_name']} - {s['service_identifier']} ({s['departure_time']})"
-            service_labels[label] = s['id']
+    # Sort
+    if sort_by == "Price (Low to High)":
+        filtered_df = filtered_df.sort_values('fare', na_position='last')
+    elif sort_by == "Price (High to Low)":
+        filtered_df = filtered_df.sort_values('fare', na_position='first', ascending=False)
+    elif sort_by == "Recommendation":
+        rec_order = {'BOOK NOW': 0, 'WAIT': 1, 'MONITOR': 2}
+        filtered_df['rec_order'] = filtered_df['recommendation'].map(rec_order).fillna(3)
+        filtered_df = filtered_df.sort_values('rec_order')
+    else:
+        filtered_df = filtered_df.sort_values('departure_time')
 
-        selected_service_label = st.selectbox(
-            "Select Service for Detail",
-            options=list(service_labels.keys()),
-            key="service_detail"
+    # ===== RESULTS HEADER =====
+    st.markdown(f"""
+    <div class='results-header animate-in'>
+        <h3 style='margin:0'>{len(filtered_df)} buses found</h3>
+        <span style='color:#667eea;font-weight:600'>{source} → {dest} • {journey_date}</span>
+    </div>
+    """, unsafe_allow_html=True)
+
+    # ===== BUS CARDS =====
+    if filtered_df.empty:
+        st.info("No buses match your filters. Try adjusting your criteria.")
+        return
+
+    for _, bus in filtered_df.iterrows():
+        rec = bus.get('recommendation', 'MONITOR')
+        conf = bus.get('confidence', 0)
+        fare = bus.get('fare')
+        seats = bus.get('available_seats')
+        rating = bus.get('rating')
+
+        badge_class = {'BOOK NOW': 'badge-book', 'WAIT': 'badge-wait', 'MONITOR': 'badge-monitor'}.get(rec, 'badge-monitor')
+        badge_icon = {'BOOK NOW': '✅', 'WAIT': '⏳', 'MONITOR': '📊'}.get(rec, '📊')
+        conf_class = {'fill-high': 'fill-high', 'fill-medium': 'fill-medium', 'fill-low': 'fill-low'}.get(
+            'fill-high' if conf >= 70 else 'fill-medium' if conf >= 50 else 'fill-low', 'fill-low'
         )
-        selected_service_id = service_labels[selected_service_label]
 
-        # Filter observations for selected service
-        service_obs = obs_df[obs_df['bus_service_id'] == selected_service_id].sort_values('observed_at')
+        st.markdown(f"""
+        <div class='bus-row animate-in'>
+            <div class='bus-info'>
+                <h4>{bus['operator_name']} <span style='font-weight:400;font-size:0.9rem;color:#666'>({bus['service_identifier']})</span></h4>
+                <p>{bus['bus_type']} • Dep: {bus['departure_time']} → Arr: {bus['arrival_time']}</p>
+            </div>
+            <div style='text-align:center'>
+                <div class='fare-display'>₹{int(fare) if pd.notna(fare) else '—'}</div>
+                <small style='color:#667eea'>per seat</small>
+            </div>
+            <div style='text-align:center'>
+                <div class='seats-display'>{'💺 ' + str(int(seats)) + ' seats' if pd.notna(seats) else '—'}</div>
+                <small>{'⭐ ' + str(rating) if pd.notna(rating) else ''}</small>
+            </div>
+            <div style='text-align:center'>
+                <span class='recommendation-badge {badge_class}'>
+                    {badge_icon} {rec}
+                </span>
+                <div class='confidence-bar' style='margin-top:4px'>
+                    <div class='confidence-fill {conf_class}' style='width:{conf}%'></div>
+                </div>
+                <small style='color:#666'>{int(conf)}% confident</small>
+            </div>
+            <div style='text-align:center;display:flex;flex-direction:column;gap:0.5rem'>
+        """, unsafe_allow_html=True)
 
-        if len(service_obs) > 1:
-            # Price trend chart
-            fig = go.Figure()
+        # Action buttons using Streamlit buttons
+        col1, col2, col3 = st.columns([1,1,1])
+        with col1:
+            if st.button("📊 View History", key=f"hist_{bus['id']}", use_container_width=True):
+                st.session_state.selected_service_id = bus['id']
+                st.session_state.page = 'detail'
+                st.rerun()
+        with col2:
+            target = st.number_input("Target ₹", min_value=100, max_value=10000,
+                                    value=int(fare)-100 if pd.notna(fare) else 1000,
+                                    step=50, key=f"target_{bus['id']}", label_visibility="collapsed")
+            if st.button("🔔 Alert", key=f"alert_btn_{bus['id']}", use_container_width=True):
+                email = st.session_state.get('user_email', '')
+                if email:
+                    success, _ = add_alert(st.session_state.user_email, st.session_state.selected_route_id, bus['id'], target)
+                    if success: st.success(f"Alert set @ ₹{target}!")
+                    else: st.error("Failed to set alert")
+                else:
+                    st.warning("Enter email in sidebar")
+        with col3:
+            if st.button("📋 Compare", key=f"compare_{bus['id']}", use_container_width=True):
+                st.info("Comparison feature coming soon!")
 
+        st.markdown("</div></div>", unsafe_allow_html=True)
+
+def render_detail_page():
+    """Bus detail page with full history and prediction"""
+    service_id = st.session_state.selected_service_id
+
+    # Fetch service info
+    try:
+        service_resp = supabase.table('bus_services').select('*').eq('id', service_id).execute()
+        if not service_resp.data:
+            st.error("Service not found")
+            st.session_state.page = 'results'
+            st.rerun()
+            return
+        bus = service_resp.data[0]
+    except:
+        st.error("Service not found")
+        st.session_state.page = 'results'
+        st.rerun()
+        return
+
+    route_id = bus['route_id']
+    try:
+        route_resp = supabase.table('monitored_routes').select('*').eq('id', route_id).execute()
+        route = route_resp.data[0] if route_resp.data else {}
+    except:
+        route = {}
+
+    # Header
+    col1, col2 = st.columns([1, 6])
+    with col1:
+        if st.button("← Back to Results", key="back_to_results"):
+            st.session_state.page = 'results'
+            st.rerun()
+    with col2:
+        st.markdown(f"""
+        <div class='detail-header'>
+            <div>
+                <h2 style='margin:0'>{bus['operator_name']} ({bus['service_identifier']})</h2>
+                <p style='margin:0.25rem 0;color:#666'>{bus['bus_type']} • {bus['departure_time']} → {bus['arrival_time']}</p>
+                <p style='margin:0;color:#666'>{route.get('source','')} → {route.get('destination','')} • {route.get('journey_date','')}</p>
+            </div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    # Fetch observations
+    obs_df = fetch_observations([service_id])
+    rec_df = fetch_recommendations([service_id])
+
+    # Latest recommendation
+    latest_rec = None
+    if not rec_df.empty:
+        latest_rec = rec_df.sort_values('created_at').iloc[0]
+
+    # ===== TOP STATS =====
+    stats = calculate_stats(obs_df) if not obs_df.empty else {}
+    latest_rec_obj = latest_rec
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.markdown(f"""
+        <div class='stat-card animate-in'>
+            <div class='stat-value'>{'₹'+str(int(stats['current'])) if stats else '—'}</div>
+            <div class='stat-label'>Current Fare</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with col2:
+        change_text, change_color = format_price_change(stats.get('current',0), stats.get('previous',0)) if stats else ("—", "gray")
+        st.markdown(f"""
+        <div class='stat-card animate-in'>
+            <div class='stat-value' style='color:{change_color}'>{change_text}</div>
+            <div class='stat-label'>vs Previous</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with col3:
+        rec = latest_rec_obj['recommendation'] if latest_rec_obj is not None else 'MONITOR'
+        conf = latest_rec_obj.get('confidence', 0) if latest_rec_obj is not None else 0
+        badge_class = {'BOOK NOW': 'badge-book', 'WAIT': 'badge-wait', 'MONITOR': 'badge-monitor'}.get(rec, 'badge-monitor')
+        st.markdown(f"""
+        <div class='stat-card animate-in'>
+            <div class='stat-value' style='font-size:1.3rem'>
+                <span class='recommendation-badge {badge_class}'>{get_badge_icon(rec)} {rec}</span>
+            </div>
+            <div class='stat-label'>{conf}% confident</div>
+        </div>
+        """, unsafe_allow_html=True)
+    with col4:
+        st.markdown(f"""
+        <div class='stat-card animate-in'>
+            <div class='stat-value'>{stats.get('count',0)}</div>
+            <div class='stat-label'>Data Points</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    # ===== RECOMMENDATION DETAIL =====
+    if latest_rec_obj is not None:
+        rec = latest_rec_obj['recommendation']
+        reason = latest_rec_obj.get('reason', 'No reason provided')
+        conf = latest_rec_obj.get('confidence', 0)
+        badge_class = {'BOOK NOW': 'badge-book', 'WAIT': 'badge-wait', 'MONITOR': 'badge-monitor'}.get(rec, 'badge-monitor')
+
+        st.markdown(f"""
+        <div class='{'success-card' if rec=='BOOK NOW' else 'wait-card' if rec=='WAIT' else 'alert-card'} animate-in' style='margin:1.5rem 0'>
+            <h3 style='margin:0 0 0.5rem 0'>{get_badge_icon(rec)} {rec} — {conf}% Confidence</h3>
+            <p style='margin:0'>{reason}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    # ===== PRICE CHART =====
+    st.markdown("## 📈 Price History")
+    if not obs_df.empty and len(obs_df) > 1:
+        service_obs = obs_df.sort_values('observed_at')
+
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(
+            x=service_obs['observed_at'], y=service_obs['fare'],
+            mode='lines+markers', name='Fare (₹)',
+            line=dict(color='#667eea', width=3), marker=dict(size=10),
+            hovertemplate='₹%{y:,.0f}<br>%{x|%b %d, %H:%M}<extra></extra>'
+        ))
+
+        if len(service_obs) >= 3:
+            z = pd.Series(service_obs['fare'].values).rolling(2).mean()
             fig.add_trace(go.Scatter(
-                x=service_obs['observed_at'],
-                y=service_obs['fare'],
-                mode='lines+markers',
-                name='Fare (₹)',
-                line=dict(color='#667eea', width=3),
-                marker=dict(size=8)
+                x=service_obs['observed_at'], y=z, mode='lines',
+                name='Trend (MA2)', line=dict(color='#ff6b6b', width=2, dash='dash')
             ))
 
-            # Add trend line if enough points
-            if len(service_obs) >= 3:
-                z = pd.Series(service_obs['fare'].values).rolling(2).mean()
-                fig.add_trace(go.Scatter(
-                    x=service_obs['observed_at'],
-                    y=z,
-                    mode='lines',
-                    name='Trend (MA2)',
-                    line=dict(color='#ff6b6b', width=2, dash='dash')
-                ))
+        fig.update_layout(
+            height=400, template="plotly_white", hovermode='x unified',
+            xaxis_title="Date", yaxis_title="Fare (₹)",
+            margin=dict(l=0, r=0, t=30, b=0)
+        )
+        st.plotly_chart(fig, use_container_width=True)
 
-            fig.update_layout(
-                title=f"Price History - {selected_service_label}",
-                xaxis_title="Time",
-                yaxis_title="Fare (₹)",
-                hovermode='x unified',
-                height=400,
-                template="plotly_white"
-            )
+        # Stats row
+        if stats:
+            c1, c2, c3, c4, c5 = st.columns(5)
+            c1.metric("Current", f"₹{stats['current']:.0f}")
+            c2.metric("Min", f"₹{stats['min']:.0f}")
+            c3.metric("Max", f"₹{stats['max']:.0f}")
+            c4.metric("Avg", f"₹{stats['mean']:.0f}")
+            c5.metric("Volatility", f"{stats['std']:.0f}" if stats['std'] else "—")
+    else:
+        st.info("Need at least 2 price observations to show chart. Data updates every 2 hours.")
 
-            st.plotly_chart(fig, use_container_width=True)
+    # ===== PRICE ALERT =====
+    st.markdown("## 🔔 Set Price Alert")
+    user_email = st.session_state.get('user_email', '')
+    if not user_email:
+        st.warning("Enter your email in the sidebar to set price alerts")
+    else:
+        with st.form("detail_alert_form"):
+            col1, col2 = st.columns([3, 1])
+            with col1:
+                target_price = st.number_input("Alert me when fare drops below (₹)",
+                                             min_value=100, max_value=10000,
+                                             value=int(stats['current'])-100 if stats else 1000, step=50)
+            with col2:
+                st.markdown("<br>", unsafe_allow_html=True)
+                if st.form_submit_button("🔔 Set Alert", type="primary", use_container_width=True):
+                    success, _ = add_alert(user_email, route.get('id'), service_id, target_price)
+                    if success:
+                        st.success(f"✅ Alert set! You'll be notified when fare drops below ₹{target_price}")
+                    else:
+                        st.error("Failed to set alert")
 
-            # Statistics
-            stats = calculate_stats(service_obs)
-            if stats:
-                col1, col2, col3, col4, col5 = st.columns(5)
-                col1.metric("Current", f"₹{stats['current']:.0f}")
-                col2.metric("Previous", f"₹{stats['previous']:.0f}")
-                col3.metric("Min", f"₹{stats['min']:.0f}")
-                col4.metric("Max", f"₹{stats['max']:.0f}")
-                col5.metric("Avg", f"₹{stats['mean']:.0f}")
-
-                # Price change
-                change_text, change_color = format_price_change(stats['current'], stats['previous'])
-                st.markdown(f"<h4 style='color:{change_color}'>Change: {change_text}</h4>", unsafe_allow_html=True)
-
-                # Seats availability
-                if 'available_seats' in service_obs.columns:
-                    latest_seats = service_obs['available_seats'].dropna()
-                    if not latest_seats.empty:
-                        st.metric("Latest Seats Available", int(latest_seats.iloc[0]))
-
+    # ===== RAW DATA =====
+    with st.expander("🔍 View All Observations"):
+        if not obs_df.empty:
+            st.dataframe(obs_df.sort_values('observed_at', ascending=False), use_container_width=True, hide_index=True)
         else:
-            st.info("Need at least 2 observations to show price trend. Wait for next monitoring run.")
+            st.info("No observations yet")
 
-    else:
-        st.info("No fare observations yet. The GitHub Actions workflow runs every 2 hours.")
-
-    # ===== RECOMMENDATIONS =====
-    st.markdown("## 🎯 Recommendations")
-
-    if not rec_df.empty:
-        latest_recs = rec_df.sort_values('created_at').groupby('bus_service_id').last().reset_index()
-
-        for _, rec in latest_recs.iterrows():
-            # Find service info
-            svc = services_df[services_df['id'] == rec['bus_service_id']]
-            if not svc.empty:
-                svc_info = svc.iloc[0]
-                label = f"{svc_info['operator_name']} - {svc_info['service_identifier']} ({svc_info['departure_time']})"
-            else:
-                label = "Unknown Service"
-
-            rec_type = rec['recommendation']
-            confidence = rec.get('confidence', 0)
-            reason = rec.get('reason', 'No reason provided')
-
-            # Card styling
-            if rec_type == 'BOOK NOW':
-                card_class = "success-card"
-                icon = "✅"
-            elif rec_type == 'WAIT':
-                card_class = "wait-card"
-                icon = "⏳"
-            else:
-                card_class = "alert-card"
-                icon = "📊"
-
-            st.markdown(f"""
-            <div class="{card_class}">
-                <strong>{icon} {rec_type}</strong> - {label}<br>
-                <small>Confidence: {confidence}% | {reason}</small>
-            </div>
-            """, unsafe_allow_html=True)
-    else:
-        st.info("No recommendations yet. Need at least 3 observations per service.")
-
-    # ===== RAW DATA EXPLORER =====
-    with st.expander("🔍 Raw Data Explorer"):
-        tab1, tab2, tab3, tab4 = st.tabs(["Observations", "Services", "Recommendations", "Routes"])
-
-        with tab1:
-            if not obs_df.empty:
-                st.dataframe(obs_df.sort_values('observed_at', ascending=False), use_container_width=True)
-            else:
-                st.info("No observations")
-
-        with tab2:
-            if not services_df.empty:
-                st.dataframe(services_df, use_container_width=True)
-            else:
-                st.info("No services")
-
-        with tab3:
-            if not rec_df.empty:
-                st.dataframe(rec_df, use_container_width=True)
-            else:
-                st.info("No recommendations")
-
-        with tab4:
-            st.dataframe(fetch_all_routes(), use_container_width=True)
-
-# ===== PAGE: ADD ROUTE =====
-def show_add_route_page():
-    st.title("➕ Add New Route")
-    st.caption("Add a new bus route to monitor")
+def render_add_route_page():
+    st.title("➕ Add Route to Monitor")
 
     with st.form("add_route_form"):
         col1, col2 = st.columns(2)
         with col1:
-            source = st.text_input("Source City", placeholder="e.g., Hyderabad")
-            destination = st.text_input("Destination City", placeholder="e.g., Tirupati")
+            source = st.text_input("From", placeholder="e.g., Hyderabad")
+            destination = st.text_input("To", placeholder="e.g., Tirupati")
         with col2:
             journey_date = st.date_input("Journey Date", min_value=date.today(), value=date.today() + timedelta(days=1))
             country = st.text_input("Country", value="India")
 
-        submitted = st.form_submit_button("➕ Add Route", type="primary")
-
-        if submitted:
-            if not source or not destination:
-                st.error("Please enter both source and destination cities")
+        if st.form_submit_button("➕ Add Route", type="primary"):
+            if source and destination:
+                success, _ = add_route(source, destination, journey_date.strftime('%Y-%m-%d'))
+                if success: st.success(f"✅ Added {source} → {destination}"); st.cache_data.clear()
+                else: st.error("Failed to add route")
             else:
-                journey_date_str = journey_date.strftime('%Y-%m-%d')
-                success, result = add_route(source, destination, journey_date.strftime('%Y-%m-%d'))
-                if success:
-                    st.success(f"✅ Route added: {source} → {destination} on {journey_date_str}")
-                    st.cache_data.clear()
-                else:
-                    st.error(f"Error: {result}")
+                st.error("Enter both cities")
 
-    # Show existing routes
+    # List routes
     st.markdown("---")
-    st.subheader("Existing Routes")
     routes_df = fetch_all_routes()
     if not routes_df.empty:
-        st.dataframe(routes_df[['source', 'destination', 'journey_date', 'country', 'is_active']], use_container_width=True, hide_index=True)
-    else:
-        st.info("No routes configured yet.")
+        st.dataframe(routes_df[['source','destination','journey_date','country','is_active']], use_container_width=True, hide_index=True)
 
-# ===== PAGE: SEARCH & ALERT =====
-def show_search_page():
-    st.title("🔍 Search Routes & Set Alerts")
-    st.caption("Enter your journey details to find buses and set price alerts")
-
-    # Step 1: Enter journey details
-    st.markdown("### Step 1: Enter Journey Details")
-    with st.form("search_form"):
-        col1, col2, col3 = st.columns(3)
-        with col1:
-            source = st.text_input("From", placeholder="e.g., Hyderabad", key="search_source")
-        with col2:
-            destination = st.text_input("To", placeholder="e.g., Tirupati", key="search_dest")
-        with col3:
-            journey_date = st.date_input("Journey Date", min_value=date.today(), value=date.today() + timedelta(days=1), key="search_date")
-
-        search_submitted = st.form_submit_button("🔍 Search Buses", type="primary")
-
-    if search_submitted:
-        if not source or not destination:
-            st.error("Please enter both source and destination")
-        else:
-            # Check if route exists in monitored routes
-            journey_date_str = journey_date.strftime('%Y-%m-%d')
-            routes_df = fetch_all_routes()
-            matching_routes = routes_df[
-                (routes_df['source'].str.lower() == source.lower()) &
-                (routes_df['destination'].str.lower() == destination.lower()) &
-                (routes_df['journey_date'] == journey_date_str)
-            ]
-
-            if matching_routes.empty:
-                st.warning(f"Route {source} → {destination} on {journey_date_str} is not being monitored yet.")
-                if st.button("➕ Add this route to monitoring"):
-                    success, _ = add_route(source, destination, journey_date_str)
-                    if success:
-                        st.success("Route added! Click search again to see buses.")
-                        st.rerun()
-                    else:
-                        st.error("Failed to add route")
-            else:
-                st.session_state['search_route_id'] = matching_routes.iloc[0]['id']
-                st.session_state['search_source'] = source
-                st.session_state['search_dest'] = destination
-                st.session_state['search_date'] = journey_date_str
-                st.success(f"✅ Found route! Showing buses for {source} → {destination} on {journey_date_str}")
-
-    # Step 2: Show buses and set alerts
-    if 'search_route_id' in st.session_state:
-        route_id = st.session_state['search_route_id']
-        source = st.session_state['search_source']
-        destination = st.session_state['search_dest']
-        journey_date = st.session_state['search_date']
-
-        st.markdown("---")
-        st.markdown(f"### Step 2: Select Bus for {source} → {destination} on {journey_date}")
-
-        # Fetch services
-        services_df = fetch_services(route_id)
-
-        if services_df.empty:
-            st.info("No bus services found yet. The monitoring runs every 2 hours. Check back later!")
-        else:
-            # Fetch observations
-            service_ids = services_df['id'].tolist()
-            obs_df = fetch_observations(service_ids)
-            rec_df = fetch_recommendations(service_ids)
-
-            # Merge services with latest data
-            if not obs_df.empty:
-                latest_obs = obs_df.sort_values('observed_at').groupby('bus_service_id').last().reset_index()
-                display_df = services_df.merge(
-                    latest_obs[['bus_service_id', 'fare', 'available_seats', 'observed_at', 'rating']],
-                    left_on='id', right_on='bus_service_id',
-                    how='left'
-                )
-            else:
-                display_df = services_df.copy()
-                display_df['fare'] = None
-                display_df['available_seats'] = None
-                display_df['observed_at'] = None
-                display_df['rating'] = None
-
-            if not rec_df.empty:
-                latest_rec = rec_df.sort_values('created_at').groupby('bus_service_id').last().reset_index()
-                display_df = display_df.merge(
-                    latest_rec[['bus_service_id', 'recommendation', 'confidence', 'reason']],
-                    left_on='id', right_on='bus_service_id',
-                    how='left',
-                    suffixes=('', '_rec')
-                )
-
-            # Display buses with alert buttons
-            for _, bus in display_df.iterrows():
-                with st.container():
-                    col1, col2, col3, col4 = st.columns([3, 1, 1, 1])
-                    with col1:
-                        rec_text = bus.get('recommendation', '—')
-                        rec_class = ""
-                        if rec_text == 'BOOK NOW':
-                            rec_class = "🟢"
-                        elif rec_text == 'WAIT':
-                            rec_class = "🟡"
-                        elif rec_text == 'MONITOR':
-                            rec_class = "🔵"
-                        st.markdown(f"**{bus['operator_name']}** ({bus['service_identifier']}) - {bus['bus_type']}")
-                        st.caption(f"{bus['departure_time']} → {bus['arrival_time']} | {rec_class} {rec_text}")
-
-                    with col2:
-                        if pd.notna(bus.get('fare')):
-                            st.metric("Fare", f"₹{bus['fare']:.0f}")
-                        else:
-                            st.metric("Fare", "—")
-
-                    with col3:
-                        if pd.notna(bus.get('available_seats')):
-                            seats = int(bus['available_seats'])
-                            color = "green" if seats > 10 else "orange" if seats > 5 else "red"
-                            st.markdown(f"<span style='color:{color}'>{seats} seats</span>", unsafe_allow_html=True)
-                        else:
-                            st.metric("Seats", "—")
-
-                    with col4:
-                        # Alert button
-                        user_email = st.session_state.get('user_email', '')
-                        if not user_email:
-                            st.warning("Enter email in sidebar")
-                        else:
-                            target_price = st.number_input(
-                                "Target Price (₹)",
-                                min_value=100,
-                                max_value=10000,
-                                value=int(bus.get('fare', 1000)) - 100 if pd.notna(bus.get('fare')) else 1000,
-                                step=50,
-                                key=f"target_{bus['id']}"
-                            )
-                            if st.button("🔔 Set Alert", key=f"alert_{bus['id']}", type="primary"):
-                                if user_email:
-                                    success, result = add_alert(
-                                        user_email=user_email,
-                                        route_id=route_id,
-                                        service_id=bus['id'],
-                                        target_price=target_price,
-                                        alert_type="price_below"
-                                    )
-                                    if success:
-                                        st.success(f"Alert set! You'll be notified when fare drops below ₹{target_price}")
-                                    else:
-                                        st.error(f"Error: {result}")
-                                else:
-                                    st.warning("Enter email in sidebar")
-
-                    st.divider()
-
-            # Show recommendations
-            if not rec_df.empty:
-                st.markdown("### 🎯 Recommendations")
-                latest_recs = rec_df.sort_values('created_at').groupby('bus_service_id').last().reset_index()
-                for _, rec in latest_recs.iterrows():
-                    svc = display_df[display_df['id'] == rec['bus_service_id']]
-                    if not svc.empty:
-                        svc_info = svc.iloc[0]
-                        label = f"{svc_info['operator_name']} - {svc_info['service_identifier']}"
-                    else:
-                        label = "Unknown"
-
-                    rec_type = rec['recommendation']
-                    confidence = rec.get('confidence', 0)
-                    reason = rec.get('reason', 'No reason')
-
-                    if rec_type == 'BOOK NOW':
-                        st.success(f"✅ **{rec_type}** - {label} ({confidence}%) - {reason}")
-                    elif rec_type == 'WAIT':
-                        st.warning(f"⏳ **{rec_type}** - {label} ({confidence}%) - {reason}")
-                    else:
-                        st.info(f"📊 **{rec_type}** - {label} ({confidence}%) - {reason}")
-
-# ===== PAGE: MY ALERTS =====
-def show_alerts_page():
-    st.title("🔔 My Price Alerts")
-    st.caption("Manage your price drop alerts")
-
+def render_alerts_page():
+    st.title("🔔 My Alerts")
     user_email = st.session_state.get('user_email', '')
 
     if not user_email:
-        st.warning("Please enter your email in the sidebar to view and manage alerts.")
+        st.warning("Enter your email in the sidebar to manage alerts")
         return
 
-    # Fetch user alerts
     alerts_df = fetch_alerts(user_email)
-
     if alerts_df.empty:
-        st.info("No active alerts. Go to **🔍 Search & Alert** to set price alerts.")
+        st.info("No active alerts. Go to **Search** to set price alerts.")
         return
 
-    # Fetch route and service info for display
-    route_ids = alerts_df['route_id'].unique().tolist()
-    routes_df = pd.DataFrame()
-    if route_ids:
-        all_routes = fetch_all_routes()
-        routes_df = all_routes[all_routes['id'].isin(route_ids)][['id', 'source', 'destination', 'journey_date']]
-
-    service_ids = alerts_df['service_id'].unique().tolist()
-    services_df = pd.DataFrame()
-    if service_ids:
-        services_list = []
-        for sid in service_ids:
-            # Fetch service info
-            try:
-                resp = supabase.table('bus_services').select('*').eq('id', sid).execute()
-                if resp.data:
-                    services_list.append(resp.data[0])
-            except:
-                pass
-        if services_list:
-            services_df = pd.DataFrame(services_list)
-
-    # Display alerts
+    # Enrich with route/service info for display
     for _, alert in alerts_df.iterrows():
         with st.container():
-            col1, col2, col3, col4 = st.columns([3, 1, 1, 1])
+            col1, col2, col3, col4 = st.columns([3,1,1,1])
 
-            # Find route info
-            route_info = routes_df[routes_df['id'] == alert['route_id']]
-            service_info = services_df[services_df['id'] == alert['service_id']]
+            # Get route info
+            route_resp = supabase.table('monitored_routes').select('source,destination,journey_date').eq('id', alert['route_id']).execute()
+            route_str = "Unknown"
+            if route_resp.data:
+                r = route_resp.data[0]
+                route_str = f"{r['source']} → {r['destination']} ({r['journey_date']})"
+
+            # Get service info
+            svc_resp = supabase.table('bus_services').select('operator_name,service_identifier,departure_time').eq('id', alert['service_id']).execute()
+            svc_str = "Unknown Bus"
+            if svc_resp.data:
+                s = svc_resp.data[0]
+                svc_str = f"{s['operator_name']} ({s['departure_time']})"
 
             with col1:
-                route_str = "Unknown Route"
-                if not route_info.empty:
-                    route_str = f"{route_info.iloc[0]['source']} → {route_info.iloc[0]['destination']} ({route_info.iloc[0]['journey_date']})"
-                svc_str = "Unknown Bus"
-                if not service_info.empty:
-                    svc_str = f"{service_info.iloc[0]['operator_name']} ({service_info.iloc[0]['departure_time']})"
                 st.markdown(f"**{route_str}**")
-                st.caption(f"{svc_str}")
-
+                st.caption(svc_str)
             with col2:
-                st.metric("Target Price", f"₹{alert['target_price']:.0f}")
-                st.caption(f"Type: {alert['alert_type']}")
-
+                st.metric("Target", f"₹{alert['target_price']:.0f}")
+                st.caption(alert['alert_type'])
             with col3:
-                st.metric("Status", "Active" if alert['is_active'] else "Inactive")
-                st.caption(f"Created: {alert['created_at'][:10]}")
-
+                st.metric("Status", "🟢 Active" if alert['is_active'] else "🔴 Inactive")
             with col4:
-                if st.button("🗑️ Remove", key=f"remove_{alert['id']}", type="secondary"):
-                    success, _ = deactivate_alert(alert['id'])
-                    if success:
-                        st.success("Alert removed!")
-                        st.cache_data.clear()
-                        st.rerun()
-                    else:
-                        st.error("Failed to remove alert")
-
+                if st.button("🗑️ Remove", key=f"rem_{alert['id']}"):
+                    deactivate_alert(alert['id'])
+                    st.cache_data.clear()
+                    st.rerun()
             st.divider()
 
-    # Summary
-    st.markdown(f"**Total Active Alerts: {len(alerts_df)}**")
+# ===== DATABASE OPERATIONS =====
+def add_route(source, destination, journey_date, country="India"):
+    """Add a new monitored route."""
+    try:
+        result = supabase.table('monitored_routes').upsert({
+            'source': source.strip(),
+            'destination': destination.strip(),
+            'journey_date': journey_date,
+            'country': country,
+            'is_active': True
+        }, on_conflict='source,destination,journey_date,country').execute()
+        return True, result.data
+    except Exception as e:
+        return False, str(e)
+
+def add_alert(user_email, route_id, service_id, target_price, alert_type="price_below"):
+    """Add a price alert for a specific bus service."""
+    try:
+        result = supabase.table('alerts').insert({
+            'user_email': user_email,
+            'route_id': route_id,
+            'service_id': service_id,
+            'target_price': target_price,
+            'alert_type': alert_type,  # 'price_drop', 'price_below', 'seat_available'
+            'is_active': True
+        }).execute()
+        return True, result.data
+    except Exception as e:
+        return False, str(e)
+
+def deactivate_alert(alert_id):
+    """Deactivate an alert."""
+    try:
+        result = supabase.table('alerts').update({'is_active': False}).eq('id', alert_id).execute()
+        return True, result.data
+    except Exception as e:
+        return False, str(e)
+
+# ===== HELPER FUNCTIONS =====
+def calculate_stats(df):
+    """Calculate fare statistics."""
+    if df.empty:
+        return {}
+
+    fares = df['fare'].dropna()
+    if fares.empty:
+        return {}
+
+    return {
+        'count': len(fares),
+        'current': fares.iloc[0] if len(fares) > 0 else 0,
+        'previous': fares.iloc[1] if len(fares) > 1 else 0,
+        'min': fares.min(),
+        'max': fares.max(),
+        'mean': fares.mean(),
+        'median': fares.median(),
+        'std': fares.std(),
+    }
+
+def format_price_change(current, previous):
+    """Format price change with color."""
+    if previous == 0:
+        return "—", "gray"
+
+    pct = ((current - previous) / previous) * 100
+    if pct > 0:
+        return f"+{pct:.1f}% 📈", "red"
+    elif pct < 0:
+        return f"{pct:.1f}% 📉", "green"
+    return "0% ➡️", "gray"
+
+def get_badge_class(rec):
+    return {'BOOK NOW': 'badge-book', 'WAIT': 'badge-wait', 'MONITOR': 'badge-monitor'}.get(rec, 'badge-monitor')
+
+def get_badge_icon(rec):
+    return {'BOOK NOW': '✅', 'WAIT': '⏳', 'MONITOR': '📊'}.get(rec, '📊')
+
+def get_confidence_class(conf):
+    if conf >= 70: return 'fill-high'
+    elif conf >= 50: return 'fill-medium'
+    return 'fill-low'
+
+# ===== SESSION STATE INIT =====
+def init_session_state():
+    """Initialize session state variables."""
+    defaults = {
+        'page': 'landing',  # landing, results, detail
+        'search_source': '',
+        'search_dest': '',
+        'search_date': date.today() + timedelta(days=1),
+        'selected_route_id': None,
+        'selected_service_id': None,
+        'user_email': '',
+        'search_submitted': False,
+    }
+    for key, val in defaults.items():
+        if key not in st.session_state:
+            st.session_state[key] = val
+
+# ===== DATA FETCHING =====
+@st.cache_data(ttl=300)  # Cache for 5 minutes
+def fetch_all_routes():
+    """Fetch all active monitored routes."""
+    response = supabase.table('monitored_routes').select('*').eq('is_active', True).order('journey_date').execute()
+    return pd.DataFrame(response.data) if response.data else pd.DataFrame()
+
+@st.cache_data(ttl=300)
+def fetch_services(route_id):
+    """Fetch bus services for a route."""
+    response = supabase.table('bus_services').select('*').eq('route_id', route_id).order('departure_time').execute()
+    return pd.DataFrame(response.data) if response.data else pd.DataFrame()
+
+@st.cache_data(ttl=300)
+def fetch_observations(service_ids):
+    """Fetch fare observations for given service IDs."""
+    if not service_ids:
+        return pd.DataFrame()
+
+    response = supabase.table('fare_observations').select('*').in_('bus_service_id', service_ids).order('observed_at', desc=True).execute()
+    df = pd.DataFrame(response.data) if response.data else pd.DataFrame()
+
+    if not df.empty:
+        # Handle various datetime formats from Supabase
+        df['observed_at'] = pd.to_datetime(df['observed_at'], utc=True, errors='coerce')
+        df['fare'] = pd.to_numeric(df['fare'], errors='coerce')
+
+    return df
+
+@st.cache_data(ttl=300)
+def fetch_recommendations(service_ids):
+    """Fetch latest recommendations."""
+    if not service_ids:
+        return pd.DataFrame()
+
+    response = supabase.table('recommendations').select('*').in_('bus_service_id', service_ids).order('created_at', desc=True).execute()
+    return pd.DataFrame(response.data) if response.data else pd.DataFrame()
+
+@st.cache_data(ttl=300)
+def fetch_alerts(user_email):
+    """Fetch user alerts."""
+    if not user_email:
+        return pd.DataFrame()
+
+    response = supabase.table('alerts').select('*').eq('user_email', user_email).eq('is_active', True).order('created_at', desc=True).execute()
+    return pd.DataFrame(response.data) if response.data else pd.DataFrame()
+
+# ===== MAIN =====
+def main():
+    init_session_state()
+
+    # Sidebar
+    with st.sidebar:
+        st.markdown("### 🚌 Farelytics")
+        st.caption("Smart fare predictions")
+        st.markdown("---")
+
+        st.session_state.user_email = st.text_input(
+            "📧 Email for Alerts",
+            value=st.session_state.user_email,
+            placeholder="your@email.com"
+        )
+
+        if st.session_state.user_email:
+            alerts_df = fetch_alerts(st.session_state.user_email)
+            if not alerts_df.empty:
+                st.metric("Active Alerts", len(alerts_df))
+
+        st.markdown("---")
+        if st.button("🔄 Refresh Data", use_container_width=True):
+            st.cache_data.clear()
+            st.rerun()
+
+        st.caption("Data updates every 2 hrs via GitHub Actions")
+
+    # Route to appropriate page
+    if st.session_state.page == 'landing':
+        render_landing_page()
+    elif st.session_state.page == 'results':
+        render_results_page()
+    elif st.session_state.page == 'detail':
+        render_detail_page()
+    elif st.session_state.page == 'add_route':
+        render_add_route_page()
+    elif st.session_state.page == 'alerts':
+        render_alerts_page()
 
 # ===== RUN =====
 if __name__ == "__main__":
+    init_session_state()
     main()
