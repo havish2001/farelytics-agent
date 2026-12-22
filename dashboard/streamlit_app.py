@@ -12,6 +12,17 @@ import plotly.graph_objects as go
 from datetime import datetime, timedelta, date
 from supabase import create_client
 
+# Import our Apify sync module
+try:
+    from dashboard.apify_sync import fetch_fares_realtime, fetch_and_store_fares
+    APIFY_AVAILABLE = True
+except ImportError:
+    APIFY_AVAILABLE = False
+    def fetch_fares_realtime(*args, **kwargs):
+        return {"success": False, "services": [], "observations": [], "message": "Apify sync not available", "raw_items": []}
+    def fetch_and_store_fares(*args, **kwargs):
+        return {"success": False, "message": "Apify sync not available"}
+
 # Page config
 st.set_page_config(
     page_title="Farelytics - Smart Bus Fare Predictions",
