@@ -33,6 +33,31 @@ from config import (
 import os
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
+# ===== CITY LOOKUP =====
+# Common Indian city mappings for redBus
+CITY_IDS = {
+    "hyderabad": "124", "bangalore": "122", "chennai": "158", "mumbai": "123",
+    "delhi": "121", "kolkata": "156", "pune": "125", "ahmedabad": "127",
+    "tirupati": "163", "vizag": "164", "vijayawada": "165", "coimbatore": "166",
+    "madurai": "167", "kochi": "168", "trivandrum": "169", "goa": "170",
+    "jaipur": "171", "lucknow": "172", "kanpur": "173", "nagpur": "174",
+    "indore": "175", "bhopal": "176", "surat": "177", "vadodara": "178",
+    "rajkot": "179", "jodhpur": "180", "udaipur": "181", "kota": "182",
+}
+
+def get_city_id(city_name: str) -> str:
+    """Get city ID for redBus from city name."""
+    return CITY_IDS.get(city_name.lower().strip(), "")
+
+
+def format_date_for_redbus(date_str: str) -> str:
+    """Convert YYYY-MM-DD to DD-MMM-YYYY format for redBus."""
+    try:
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+        return dt.strftime("%d-%b-%Y")
+    except Exception:
+        return date_str
+
 logger = logging.getLogger(__name__)
 
 
@@ -248,6 +273,32 @@ class ApifyClient:
             return {"status": "error", "error": str(e)}
 
 
+# ===== CITY LOOKUP =====
+# Common Indian city mappings for redBus
+CITY_IDS = {
+    "hyderabad": "124", "bangalore": "122", "chennai": "158", "mumbai": "123",
+    "delhi": "121", "kolkata": "156", "pune": "125", "ahmedabad": "127",
+    "tirupati": "163", "vizag": "164", "vijayawada": "165", "coimbatore": "166",
+    "madurai": "167", "kochi": "168", "trivandrum": "169", "goa": "170",
+    "jaipur": "171", "lucknow": "172", "kanpur": "173", "nagpur": "174",
+    "indore": "175", "bhopal": "176", "surat": "177", "vadodara": "178",
+    "rajkot": "179", "jodhpur": "180", "udaipur": "181", "kota": "182",
+}
+
+def get_city_id(city_name: str) -> str:
+    """Get city ID for redBus from city name."""
+    return CITY_IDS.get(city_name.lower().strip(), "")
+
+
+def format_date_for_redbus(date_str: str) -> str:
+    """Convert YYYY-MM-DD to DD-MMM-YYYY format for redBus."""
+    try:
+        dt = datetime.strptime(date_str, "%Y-%m-%d")
+        return dt.strftime("%d-%b-%Y")
+    except Exception:
+        return date_str
+
+
 # ===== INPUT PARAMETER CONSTRUCTION =====
 
 
@@ -273,12 +324,22 @@ def build_actor_input(
     Returns:
         Dict ready to be sent as Apify Actor input
     """
+    # Get city IDs
+    source_id = get_city_id(source)
+    dest_id = get_city_id(destination)
+
+    # Format date for redBus (DD-MMM-YYYY)
+    formatted_date = format_date_for_redbus(journey_date)
+
     input_data = {
         "source": source.strip(),
         "destination": destination.strip(),
-        "dateOfJourney": journey_date,
+        "sourceId": source_id,
+        "destinationId": dest_id,
+        "dateOfJourney": journey_date,  # Keep original format too
+        "date": formatted_date,  # DD-MMM-YYYY format
         "country": country.strip(),
-        "pageSize": page_size,
+        "pageSize": 100,  # Get more items per page
         "maxItems": max_items,
         "proxyConfiguration": {
             "useApifyProxy": True,
@@ -286,7 +347,7 @@ def build_actor_input(
     }
 
     # Log the input for debugging (no secrets included)
-    logger.debug(f"Actor input built for {source} → {destination} on {journey_date}")
+    logger.debug(f"Actor input built for {source} → {destination} on {journey_date} (date: {formatted_date})")
 
     return input_data
 
