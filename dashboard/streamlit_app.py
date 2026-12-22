@@ -350,6 +350,10 @@ def show_monitor_page():
             how='left',
             suffixes=('', '_rec')
         )
+    else:
+        # Add empty recommendation columns if no recommendations exist
+        display_df['recommendation'] = None
+        display_df['confidence'] = None
 
     # Format for display
     display_cols = ['operator_name', 'service_identifier', 'bus_type', 'departure_time', 'arrival_time',
