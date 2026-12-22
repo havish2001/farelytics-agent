@@ -91,7 +91,7 @@ def main():
         }, f, indent=2)
     print(f"  Exported {len(enriched_services)} services")
 
-    # 3. Export observations (last 100 per service)
+    # 3. Export observations (last 1000)
     print("Exporting observations...")
     obs_result = supabase.table('fare_observations').select('*').order('observed_at', desc=True).limit(1000).execute()
     obs_data = [serialize_row(o) for o in (obs_result.data or [])]
@@ -117,7 +117,7 @@ def main():
         }, f, indent=2)
     print(f"  Exported {len(rec_data)} recommendations")
 
-    # 5. Generate metadata
+    # 4. Generate metadata
     with open('docs/data/meta.json', 'w') as f:
         json.dump({
             "generated_at": datetime.utcnow().isoformat() + 'Z',

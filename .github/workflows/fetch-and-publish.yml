@@ -1,14 +1,9 @@
-name: Fetch Bus Fares & Publish Static Data
+name: Fetch Bus Fares & Publish to GitHub Pages
 
 on:
   schedule:
-    # Runs every 2 hours
-    - cron: '0 */2 * * *'
-  workflow_dispatch:
-    inputs:
-      route_id:
-        description: 'Specific route ID to fetch (optional)'
-        required: false
+    - cron: '0 */2 * * *'  # Every 2 hours
+  workflow_dispatch:  # Manual trigger
 
 permissions:
   contents: write
@@ -18,7 +13,7 @@ permissions:
 jobs:
   fetch-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
@@ -36,19 +31,28 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install supabase httpx pandas
+          pip install supabase httpx pandas python-dotenv
 
-      - name: Fetch and store fares
+      - name: Fetch fares from Apify and store in Supabase
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          MONTHLY_BUDGET_INR: ${{ secrets.MONTHLY_BUDGET_INR }}
         run: |
           python scripts/fetch_fares.py
 
       - name: Generate static data files
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           python scripts/generate_static_data.py
+
+      - name: Verify generated files
+        run: |
+          ls -la docs/data/
+          cat docs/data/meta.json
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3
@@ -59,3 +63,4 @@ jobs:
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
           commit_message: "chore: update static data $(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+          keep_files: false
