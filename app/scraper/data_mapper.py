@@ -15,7 +15,7 @@ import hashlib
 from typing import Dict, List, Optional, Any, Tuple
 from datetime import datetime
 
-from config import LOG_LEVEL
+import logging
 
 logger = logging.getLogger(__name__)
 
@@ -154,44 +154,42 @@ def normalize_journey_date(date_str: str) -> Optional[str]:
     if not date_str:
         return None
 
-    try:
-        # Already YYYY-MM-DD
-        if re.match(r"^\d{4}-\d{2}-\d{2}$", str(date_str)):
-            return str(date_str)
+    # Already YYYY-MM-DD
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", str(date_str)):
+        return str(date_str)
 
-        # DD-MM-YYYY
-        match = re.match(r"^(\d{2})-(\d{2})-(\d{4})$", str(date_str))
-        if match:
-            day, month, year = match.groups()
-            # Validate reasonable date
-            if 1 <= int(day) <= 31 and 1 <= int(month) <= 12:
-                return f"{year}-{month}-{day}"
-
-        # MM/DD/YYYY or DD/MM/YYYY ambiguity - try both
-        # Assume Indian format DD/MM/YYYY for consistency
-        match = re.match(r"^(\d{2})/(\d{2})/(\d{4})$", str(date_str))
-        if match:
-            day, month, year = match.groups()
-            if 1 <= int(day) <= 31 and 1 <= int(month) <= 12:
-                return f"{year}-{month}-{day}"
-
-        # YYYY/MM/DD
-        match = re.match(r"^(\d{4})/(\d{2})/(\d{2})$", str(date_str))
-        if match:
-            year, month, day = match.groups()
+    # DD-MM-YYYY
+    match = re.match(r"^(\d{2})-(\d{2})-(\d{4})$", str(date_str))
+    if match:
+        day, month, year = match.groups()
+        # Validate reasonable date
+        if 1 <= int(day) <= 31 and 1 <= int(month) <= 12:
             return f"{year}-{month}-{day}"
 
-        # Try Python dateutil as fallback
+    # MM/DD/YYYY or DD/MM/YYYY ambiguity - try both
+    # Assume Indian format DD/MM/YYYY for consistency
+    match = re.match(r"^(\d{2})/(\d{2})/(\d{4})$", str(date_str))
+    if match:
+        day, month, year = match.groups()
+        if 1 <= int(day) <= 31 and 1 <= int(month) <= 12:
+            return f"{year}-{month}-{day}"
+
+    # YYYY/MM/DD
+    match = re.match(r"^(\d{4})/(\d{2})/(\d{2})$", str(date_str))
+    if match:
+        year, month, day = match.groups()
+        return f"{year}-{month}-{day}"
+
+    # Try Python dateutil as fallback
+    try:
         from dateutil import parser
-        try:
-            parsed = parser.parse(str(date_str), dayfirst=False)
-            return parsed.strftime("%Y-%m-%d")
-        except Exception:
-            pass
 
-        logger.warning(f"Could not normalize date: {date_str}")
-        return None
+        parsed = parser.parse(str(date_str), dayfirst=False)
+        return parsed.strftime("%Y-%m-%d")
+    except Exception:
+        pass
 
+    logger.warning(f"Could not normalize date: {date_str}")
     return None
 
 

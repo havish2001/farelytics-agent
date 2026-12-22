@@ -29,8 +29,9 @@ from config import (
     MAX_BUSES_PER_QUERY,
     get_monthly_budget_inr,
     is_budget_unlimited,
-    LOG_LEVEL,
 )
+import os
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +129,7 @@ class ApifyClient:
             # We'll check after the run and log consumption
             logger.info(f"Budget check: ₹{budget} monthly limit (0=unlimited)")
 
-        url = f"{self.base_url}/actor-runs/{actor_name}/run"
+        url = f"{self.base_url}/acts/{actor_name}/runs"
         payload = {"input": input_data}
 
         try:
@@ -535,7 +536,8 @@ async def fetch_fares_from_apify(
 
     response = client.trigger_actor(input_data=input_data)
 
-    if response.status != "RUNNING" and response.status != "QUEUED":
+    # Accept RUNNING, QUEUED, or READY as valid initial statuses
+    if response.status not in ["RUNNING", "QUEUED", "READY"]:
         logger.warning(
             f"Actor run did not start properly: status={response.status}, "
             f"error={response.error}"
@@ -553,10 +555,14 @@ async def fetch_fares_from_apify(
         time.sleep(10)  # Wait 10 seconds between polls
         run_status = client.get_run_status(response.run_id)
 
-        status = run_status.get("status", "unknown")
+        # Handle different possible response structures
+        data = run_status.get("data", run_status)
+        status = data.get("status", "unknown")
+
+        logger.info(f"Actor poll {poll_num + 1}: status={status}, data_keys={list(data.keys()) if isinstance(data, dict) else 'N/A'}")
+
         if status in ["SUCCEEDED", "FAILED", "CANCELLED"]:
             break
-        logger.info(f"Actor poll {poll_num + 1}: status={status}")
 
     # Step 3: Get dataset if run succeeded
     records = []

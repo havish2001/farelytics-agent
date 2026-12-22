@@ -37,95 +37,95 @@ HTML_EMAIL_TEMPLATE = """<!DOCTYPE html>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bus Fare Alert</title>
     <style>
-        body {
+        body {{
             font-family: Arial, sans-serif, "Helvetica Neue", Helvetica, Arial;
             line-height: 1.6;
             color: #333333;
             margin: 0;
             padding: 0;
             background-color: #f4f4f4;
-        }
-        .email-container {
+        }}
+        .email-container {{
             max-width: 600px;
             margin: 0 auto;
             background-color: #ffffff;
             border: 1px solid #dddddd;
             border-radius: 8px;
             overflow: hidden;
-        }
-        .header {
+        }}
+        .header {{
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
             padding: 20px 24px;
-        }
-        .header h1 {
+        }}
+        .header h1 {{
             margin: 0;
             font-size: 22px;
             font-weight: 600;
-        }
-        .content {
+        }}
+        .content {{
             padding: 24px;
             border-bottom: 1px solid #eeeeee;
-        }
-        .content h2 {
+        }}
+        .content h2 {{
             color: #555555;
             font-size: 18px;
             margin-top: 0;
             padding-bottom: 10px;
             border-bottom: 2px solid #eeeeee;
-        }
-        .fare-details {
+        }}
+        .fare-details {{
             background: #f9f9f9;
             padding: 16px;
             border-radius: 4px;
             margin: 16px 0;
-        }
-        .fare-details p {
+        }}
+        .fare-details p {{
             margin: 8px 0;
             font-size: 16px;
-        }
-        .fare-details span {
+        }}
+        .fare-details span {{
             font-weight: bold;
             color: #555555;
-        }
-        .recommendation-box {
+        }}
+        .recommendation-box {{
             padding: 16px;
             border-radius: 4px;
             margin: 16px 0;
             font-weight: bold;
             font-size: 18px;
-        }
-        .recommendation-box.book-now {
+        }}
+        .recommendation-box.book-now {{
             background-color: #d4edda;
             color: #155724;
             border: 1px solid #c3e6cb;
-        }
-        .recommendation-box.wait {
+        }}
+        .recommendation-box.wait {{
             background-color: #fff3cd;
             color: #856404;
             border: 1px solid #ffeeba;
-        }
-        .recommendation-box.monitor {
+        }}
+        .recommendation-box.monitor {{
             background-color: #cfe2f3;
             color: #004085;
             border: 1px solid #b6d4ee;
-        }
-        .footer {
+        }}
+        .footer {{
             padding: 16px 24px;
             font-size: 12px;
             color: #777777;
             text-align: center;
             border-top: 1px solid #eeeeee;
-        }
-        .footer a {
+        }}
+        .footer a {{
             color: #777777;
             text-decoration: none;
-        }
-        .divider {
+        }}
+        .divider {{
             height: 1px;
             background-color: #eeeeee;
             margin: 16px 0;
-        }
+        }}
     </style>
 </head>
 <body>
@@ -151,15 +151,15 @@ HTML_EMAIL_TEMPLATE = """<!DOCTYPE html>
 # ===== PLAIN-TEXT EMAIL TEMPLATE =====
 
 
-PLAIN_EMAIL_TEMPLATE = """Subject: Bus Fare Alert – {source} to {dest} – {change_summary}
+PLAIN_EMAIL_TEMPLATE = """Subject: Bus Fare Alert - {source} to {dest} - {change_summary}
 
-Route: {source} → {dest}
+Route: {source} -> {dest}
 Journey date: {journey_date}
 Operator: {operator}
 Departure time: {departure_time}
 
-Current fare: ₹{current_fare}
-Previous fare: ₹{previous_fare}
+Current fare: INR{current_fare}
+Previous fare: INR{previous_fare}
 Price change: {change_percent}%
 
 Recommendation: {recommendation}
@@ -278,18 +278,19 @@ def render_plain_email(template_name: str, **context) -> str:
     else:
         change_summary = "Price unchanged"
 
-    # Build the plain text email
+    # Build the plain text email with defaults for missing fields
     email_text = PLAIN_EMAIL_TEMPLATE.format(
-        source=context.get("source", ""),
-        dest=context.get("dest", ""),
-        journey_date=context.get("journey_date", ""),
-        operator=context.get("operator", ""),
+        source=context.get("source", "Unknown"),
+        dest=context.get("dest", "Unknown"),
+        journey_date=context.get("journey_date", "Unknown"),
+        operator=context.get("operator", "Unknown"),
+        departure_time=context.get("departure_time", "--:--"),
         current_fare=context.get("current_fare", 0),
         previous_fare=context.get("previous_fare", 0),
         change_percent=change_percent,
         change_summary=change_summary,
         recommendation=context.get("recommendation", "MONITOR"),
-        reason=context.get("reason", ""),
+        reason=context.get("reason", "No reason provided"),
     )
 
     return email_text

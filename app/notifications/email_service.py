@@ -18,7 +18,9 @@ from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Dict, Any, Optional, Tuple
 
-from config import LOG_LEVEL, SMTP_HOST, SMTP_PORT, DEFAULT_SENDER_EMAIL
+from config import SMTP_HOST, SMTP_PORT, DEFAULT_SENDER_EMAIL
+import os
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 from app.notifications.email_templates import get_email_template
 
 logger = logging.getLogger(__name__)

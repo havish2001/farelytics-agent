@@ -13,19 +13,19 @@ This module follows the modular architecture design, with each concern
 handled by its dedicated sub-module.
 """
 
+import asyncio
 import logging
+import os
 import sys
 import time
 from typing import Dict, List, Any, Optional
 
 from config import (
-    LOG_LEVEL,
     DEFAULT_ROUTES,
     get_default_routes,
-    init_database_tables,
-    check_connection,
     LOGGING,
 )
+from app.database.supabase_client import init_database_tables, check_connection as check_db_connection
 from app.scraper.apify_client import fetch_fares_from_apify
 from app.database.supabase_client import (
     MonitoredRoutesRepository,
@@ -40,6 +40,9 @@ from app.analyzer.fare_analyzer import analyze_route_fares
 from app.recommendation.decision_engine import FareRecommendationEngine
 from app.notifications.email_service import GmailSMTPClient, NotificationService
 
+# Get LOG_LEVEL from environment
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+
 # Configure logging
 logging.basicConfig(
     level=getattr(logging, LOG_LEVEL, logging.INFO),
@@ -51,35 +54,10 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-# Component caches
-_recommendation_engine: Optional[FareRecommendationEngine] = None
-_notification_service: Optional[NotificationService] = None
-_smtp_client: Optional[GmailSMTPClient] = None
-
-
-def get_recommendation_engine() -> FareRecommendationEngine:
-    """Get or create the recommendation engine instance."""
-    global _recommendation_engine
-    if _recommendation_engine is None:
-        _recommendation_engine = FareRecommendationEngine()
-    return _recommendation_engine
-
-
-def get_notification_service() -> NotificationService:
-    """Get or create the notification service instance."""
-    global _notification_service
-    if _notification_service is None:
-        # SMTP client will use env vars when actually sending
-        _notification_service = NotificationService()
-    return _notification_service
-
-
-def get_smtp_client() -> GmailSMTPClient:
-    """Get or create the SMTP client instance."""
-    global _smtp_client
-    if _smtp_client is None:
-        _smtp_client = GmailSMTPClient()
-    return _smtp_client
+# Module-level singletons
+_recommendation_engine = None
+_notification_service = None
+_smtp_client = None
 
 
 def run_fare_monitoring_cycle() -> Dict[str, Any]:
@@ -158,7 +136,7 @@ def run_fare_monitoring_cycle() -> Dict[str, Any]:
                 country = route.get("country", "India")
 
                 logger.info(
-                    f"Processing route: {source} → {destination} on {journey_date}"
+                    f"Processing route: {source} -> {destination} on {journey_date}"
                 )
 
                 execution_summary["routes_processed"] += 1
@@ -168,12 +146,11 @@ def run_fare_monitoring_cycle() -> Dict[str, Any]:
                 if not is_budget_unlimited():
                     budget = get_monthly_budget_inr()
                     logger.info(
-                        f"Budget check: ₹{budget} monthly limit - proceeding with quota awareness"
+                        f"Budget check: ₹{budget} monthly limit (0=unlimited) - proceeding with quota awareness"
                     )
 
                 # Step 3a: Fetch data from Apify
                 # Get API token from environment (set by GitHub Actions or local .env)
-                import os
                 apify_token = os.getenv("APIFY_TOKEN", "")
 
                 if not apify_token:
@@ -182,22 +159,28 @@ def run_fare_monitoring_cycle() -> Dict[str, Any]:
                     execution_summary["errors"].append(error_msg)
                     continue
 
-                # Fetch fares from Apify
-                apify_result = fetch_fares_from_apify(
-                    token=apify_token,
-                    source=source,
-                    destination=destination,
-                    journey_date=journey_date,
-                    country=country,
-                    max_buses=50,  # Configurable limit
-                )
+                # Fetch fares from Apify (run async function in event loop)
+                try:
+                    apify_result = asyncio.run(
+                        fetch_fares_from_apify(
+                            token=apify_token,
+                            source=source,
+                            destination=destination,
+                            journey_date=journey_date,
+                            country=country,
+                            max_buses=50,  # Configurable limit
+                        )
+                    )
+                except Exception as e:
+                    logger.error(f"Apify fetch failed: {e}")
+                    apify_result = {"records": [], "status": "error", "consumption_warning": str(e)}
 
                 # Check for consumption warning
                 if apify_result.get("consumption_warning"):
                     logger.warning(apify_result["consumption_warning"])
 
                 # Check if Actor run succeeded
-                if apify_result.get("status") != "SUCCEEDED":
+                if apify_result.get("status") != "SUCCEEDED" and apify_result.get("status") != "RUNNING":
                     error_msg = (
                         f"Apify Actor failed: {apify_result.get('status')} - "
                         f"{apify_result.get('consumption_warning', '')}"
@@ -259,7 +242,7 @@ def run_fare_monitoring_cycle() -> Dict[str, Any]:
                         )
                         if result and result.get("skipped") != True:
                             execution_summary["observations_stored"] += 1
-                        elif result and result.get("skipped") == True and result.get("reason") == "duplicate_recent_notification":
+                        elif result and result.get("reason") == "duplicate_recent_notification":
                             # Not an error, just a skip
                             pass
                         else:
@@ -280,16 +263,13 @@ def run_fare_monitoring_cycle() -> Dict[str, Any]:
 
                     # Step 5: Generate recommendation
                     # Get recent observations for recommendation
-                    recent_observations = fare_repo.get_observations_by_service(
-                        bus_services_repo.get_by_route(route.get("id", ""))[0].get(
-                            "composite_id", ""
-                        )
-                        if fare_repo.get_observations_by_service(
-                            bus_services_repo.get_by_route(route.get("id", ""))[0].get(
-                                "composite_id", ""
-                            )
-                        ) else []
-                    )
+                    services = bus_services_repo.get_by_route(route.get("id", ""))
+                    recent_observations = []
+                    if services:
+                        first_service = services[0]
+                        composite_id = first_service.get("composite_id", "")
+                        if composite_id:
+                            recent_observations = fare_repo.get_observations_by_service(composite_id)
 
                     # Simplify: just pass route_id and let engine get its own data
                     recommendation = rec_engine.generate_recommendation(
@@ -423,9 +403,33 @@ def run_fare_monitoring_cycle() -> Dict[str, Any]:
     return execution_summary
 
 
-def main() -> None:
+def get_recommendation_engine() -> FareRecommendationEngine:
+    """Get or create the recommendation engine instance."""
+    global _recommendation_engine
+    if _recommendation_engine is None:
+        _recommendation_engine = FareRecommendationEngine()
+    return _recommendation_engine
+
+
+def get_notification_service() -> NotificationService:
+    """Get or create the notification service instance."""
+    global _notification_service
+    if _notification_service is None:
+        _notification_service = NotificationService()
+    return _notification_service
+
+
+def get_smtp_client() -> GmailSMTPClient:
+    """Get or create the SMTP client instance."""
+    global _smtp_client
+    if _smtp_client is None:
+        _smtp_client = GmailSMTPClient()
+    return _smtp_client
+
+
+async def main() -> None:
     """
-    Main entry point for the Farelytics agent.
+    Async entry point for the Farelytics agent.
 
     Can be run directly for testing or called from GitHub Actions.
     Executes one monitoring cycle then exits.
@@ -433,7 +437,7 @@ def main() -> None:
     logger.info("Farelytics Bus Fare Agent starting...")
 
     # Execute one monitoring cycle
-    summary = run_fare_monitoring_cycle()
+    summary = await run_fare_monitoring_cycle()
 
     # Print summary to console
     print("\n" + "=" * 60)
@@ -458,4 +462,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

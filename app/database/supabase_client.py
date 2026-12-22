@@ -19,9 +19,10 @@ from typing import Dict, List, Optional, Any, Tuple
 from datetime import datetime, timezone
 
 from supabase import create_client, Client
-from supabase.lib import APIError
 
-from config import SUPABASE_TABLES, LOG_LEVEL
+from config import SUPABASE_TABLES
+import os
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 logger = logging.getLogger(__name__)
 
@@ -75,10 +76,8 @@ class BaseRepository:
 
     def _handle_api_error(self, error: Any, operation: str) -> bool:
         """Handle Supabase API errors gracefully."""
-        if isinstance(error, APIError):
-            logger.error(f"Supabase API error in {operation}: {error}")
-            return False
-        logger.error(f"Unexpected error in {operation}: {error}")
+        # supabase doesn't export APIError directly; catch generic exception
+        logger.error(f"Database error in {operation}: {error}")
         return False
 
 
@@ -284,10 +283,10 @@ class FareObservationsRepository(BaseRepository):
 
         Uses conflict handling to prevent duplicates.
         Every observation is stored without overwriting previous records.
+        Note: route_id is not stored in fare_observations (only bus_service_id).
         """
         try:
             observation_data = {
-                "route_id": route_id,
                 "bus_service_id": bus_service_id,
                 "fare": fare,
                 "available_seats": available_seats,
@@ -298,12 +297,12 @@ class FareObservationsRepository(BaseRepository):
 
             # Use upsert with conflict resolution
             # on_conflict ensures we don't overwrite existing observations
-            # for the same (route_id, bus_service_id, apify_run_id) combo
+            # for the same (bus_service_id, apify_run_id) combo
             result = (
                 self.client.table(self.TABLE)
                 .upsert(
                     observation_data,
-                    on_conflict=["route_id", "bus_service_id", "apify_run_id"],
+                    on_conflict=["bus_service_id", "apify_run_id"],
                 )
                 .select("*")
                 .execute()
@@ -319,10 +318,23 @@ class FareObservationsRepository(BaseRepository):
     ) -> List[Dict[str, Any]]:
         """Get recent fare observations for a route, newest first."""
         try:
+            # First get bus services for this route
+            services_response = (
+                self.client.table("bus_services")
+                .select("id")
+                .eq("route_id", route_id)
+                .execute()
+            )
+            service_ids = [s["id"] for s in (services_response.data or [])]
+
+            if not service_ids:
+                return []
+
+            # Then get observations for those services
             response = (
                 self.client.table(self.TABLE)
                 .select("*")
-                .eq("route_id", route_id)
+                .in_("bus_service_id", service_ids)
                 .order("observed_at", desc=True)
                 .limit(limit)
                 .execute()
@@ -337,6 +349,7 @@ class FareObservationsRepository(BaseRepository):
     ) -> List[Dict[str, Any]]:
         """Get all observations for a specific bus service."""
         try:
+            # Try as UUID first
             response = (
                 self.client.table(self.TABLE)
                 .select("*")
@@ -346,7 +359,8 @@ class FareObservationsRepository(BaseRepository):
             )
             return response.data or []
         except Exception as e:
-            self._handle_api_error(e, "get_observations_by_service")
+            # If it's not a UUID, it might be a composite_id - try filtering differently
+            logger.warning(f"get_observations_by_service error: {e}")
             return []
 
     def get_price_history_for_analysis(
@@ -468,7 +482,7 @@ class RecommendationsRepository(BaseRepository):
                         "confidence": confidence,
                         "created_at": self._now(),
                     },
-                    on_conflict=["bus_service_id", "current_fare"],
+                    on_conflict="bus_service_id,current_fare",
                 )
                 .select("*")
                 .execute()

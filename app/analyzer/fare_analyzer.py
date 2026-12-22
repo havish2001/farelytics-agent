@@ -17,11 +17,8 @@ import logging
 from typing import Dict, List, Optional, Any, Tuple
 from datetime import datetime, timedelta
 
-from app.database.supabase_client import (
-    FareObservationsRepository,
-    calculate_percentage_change,
-    calculate_statistics,
-)
+from app.database.supabase_client import FareObservationsRepository
+from app.scraper.data_mapper import calculate_percentage_change, calculate_statistics
 
 logger = logging.getLogger(__name__)
 

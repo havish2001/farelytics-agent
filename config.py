@@ -12,7 +12,8 @@ from typing import Dict, Optional, Any
 
 # ===== APIFY CONFIGURATION =====
 APIFY_API_BASE = "https://api.apify.com/v2"
-DEFAULT_ACTOR = "rl1987/redbus-api-scraper"
+# Use Actor ID from Apify (CTo6fbx8UwpCCPjgZ for rl1987/redbus-api-scraper)
+DEFAULT_ACTOR = "CTo6fbx8UwpCCPjgZ"
 MAX_BUSES_PER_QUERY = 50  # Configurable limit to control Apify costs
 DEFAULT_MONTHLY_BUDGET_INR = 0  # 0 means unlimited (monitor via APIfy usage stats)
 

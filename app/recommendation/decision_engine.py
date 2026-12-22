@@ -22,7 +22,9 @@ from app.analyzer.fare_analyzer import (
     calculate_volatility_index,
 )
 
-from config import RECOMMENDATION_THRESHOLDS, LOG_LEVEL
+from config import RECOMMENDATION_THRESHOLDS
+import os
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 logger = logging.getLogger(__name__)
 
