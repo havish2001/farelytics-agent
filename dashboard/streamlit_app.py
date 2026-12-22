@@ -598,15 +598,18 @@ def render_results_page():
     for _, bus in filtered_df.iterrows():
         rec = bus.get('recommendation', 'MONITOR')
         conf = bus.get('confidence', 0)
+        # Ensure conf is numeric
+        try:
+            conf = float(conf) if conf is not None else 0
+        except (ValueError, TypeError):
+            conf = 0
         fare = bus.get('fare')
         seats = bus.get('available_seats')
         rating = bus.get('rating')
 
         badge_class = {'BOOK NOW': 'badge-book', 'WAIT': 'badge-wait', 'MONITOR': 'badge-monitor'}.get(rec, 'badge-monitor')
         badge_icon = {'BOOK NOW': '✅', 'WAIT': '⏳', 'MONITOR': '📊'}.get(rec, '📊')
-        conf_class = {'fill-high': 'fill-high', 'fill-medium': 'fill-medium', 'fill-low': 'fill-low'}.get(
-            'fill-high' if conf >= 70 else 'fill-medium' if conf >= 50 else 'fill-low', 'fill-low'
-        )
+        conf_class = 'fill-high' if conf >= 70 else 'fill-medium' if conf >= 50 else 'fill-low'
 
         st.markdown(f"""
         <div class='bus-row animate-in'>
