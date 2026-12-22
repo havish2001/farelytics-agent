@@ -1,0 +1,36 @@
+# Core dependencies for Farelytics Bus Fare Agent
+# All libraries are open source with free-tier/cloud-compatible licenses
+
+# API and HTTP
+requests>=2.31.0
+httpx>=0.24.0
+
+# Database
+supabase>=2.4.0
+psycopg2-binary>=2.9.7  # For direct PostgreSQL if needed
+
+# Data manipulation
+pandas>=2.0.0
+numpy>=1.24.0
+
+# Modeling and analysis
+scikit-learn>=1.3.0  # Optional - for ML forecasting
+joblib>=1.3.0  # Model persistence
+
+# API interaction
+pydantic>=2.5.0  # Data validation
+python-dotenv>=1.0.0  # Environment variable loading
+
+# Email and networking
+aiohttp>=3.8.0  # Async HTTP if needed
+email-validator>=2.0.0  # Email address validation
+
+# Testing
+pytest>=7.4.0  # Test framework
+pytest-mock>=3.12.0  # Mocking support
+
+# Scheduling (for local development only)
+APScheduler>=3.9.0  # Local dev/testing - NOT for cloud
+
+# Utilities
+python-dateutil>=2.8.0  # Date/time operations

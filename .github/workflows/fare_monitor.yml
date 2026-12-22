@@ -1,0 +1,93 @@
+name: Farelytics Bus Fare Monitoring
+
+on:
+  schedule:
+    # Runs every 2 hours in UTC (equivalent to every 2 hours IST with offset awareness)
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+    # Allows manual triggering from the Actions UI
+    inputs:
+      source:
+        description: "Override source city (for manual testing)"
+        required: false
+      destination:
+        description: "Override destination city (for manual testing)"
+        required: false
+      journey_date:
+        description: "Override journey date (for manual testing)"
+        required: false
+
+jobs:
+  fare-monitoring:
+    name: Fare Monitoring Run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Pass configured values to the Python script
+      SCHEDULE_CRON: "0 */2 * * *"
+      SCHEDULE_INTERVAL_HOURS: "2"
+      LOG_LEVEL: "INFO"
+    steps:
+      - name: 📢 Notify starting run
+        uses: ravsamhq/telegram-bot-action@1.0.0
+        if: false  # Disabled - use GitHub native logging instead
+        # Uncomment and configure if using Telegram:
+        # with:
+        #   bot_token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        #   chat_id: ${{ secrets.TELEGRAM_CHAT_ID }}
+        #   message: "🚌 Farelytics monitoring run started"
+
+      - name: � Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🐍 Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: 📦 Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 🔐 Load GitHub Secrets
+        run: |
+          # Export secrets as environment variables for the Python script
+          echo "APIFY_TOKEN=${APIFY_TOKEN}" >> $GITHUB_ENV
+          echo "SUPABASE_URL=${SUPABASE_URL}" >> $GITHUB_ENV
+          echo "SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}" >> $GITHUB_ENV
+          echo "SMTP_HOST=${SMTP_HOST}" >> $GITHUB_ENV
+          echo "SMTP_PORT=${SMTP_PORT}" >> $GITHUB_ENV
+          echo "SMTP_EMAIL=${SMTP_EMAIL}" >> $GITHUB_ENV
+          echo "SMTP_PASSWORD=${SMTP_PASSWORD}" >> $GITHUB_ENV
+          echo "ALERT_RECEIVER_EMAIL=${ALERT_RECEIVER_EMAIL}" >> $GITHUB_ENV
+          echo "MONTHLY_BUDGET_INR=${MONTHLY_BUDGET_INR:-0}" >> $GITHUB_ENV
+
+      - name: 🏃 Run Fare Monitoring Agent
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_EMAIL: ${{ secrets.SMTP_EMAIL }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          ALERT_RECEIVER_EMAIL: ${{ secrets.ALERT_RECEIVER_EMAIL }}
+          MONTHLY_BUDGET_INR: ${{ secrets.MONTHLY_BUDGET_INR }}
+        run: |
+          python app/main.py
+
+      - name: 📊 Upload execution log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: execution-log-${{ github.run_number }}
+          path: logs/agent.log
+          retention-days: 30
+
+      - name: 📈 Record metrics
+        if: always()
+        run: |
+          echo "::set-output name=run_status::${{ job.status }}"
+          echo "::set-output name=executed_at::$(date -u +%Y-%m-%dT%H:%M:%SZ)"
