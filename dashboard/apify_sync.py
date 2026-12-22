@@ -12,14 +12,30 @@ import logging
 from typing import Dict, List, Any, Optional
 from datetime import datetime
 
-# Add project root to path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Add project root to path - works regardless of working directory
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
-from app.scraper.apify_client import (
-    ApifyClient, build_actor_input, parse_actor_output,
-    check_budget_consumption, get_monthly_budget_inr
-)
-from app.scraper.data_mapper import map_apify_to_db_records
+# Import with fallback for Streamlit Cloud
+try:
+    from app.scraper.apify_client import (
+        ApifyClient, build_actor_input, parse_actor_output,
+        check_budget_consumption, get_monthly_budget_inr
+    )
+    from app.scraper.data_mapper import map_apify_to_db_records
+except ImportError:
+    # Fallback for Streamlit Cloud - try alternative import paths
+    try:
+        sys.path.insert(0, os.path.join(PROJECT_ROOT, 'app'))
+        from scraper.apify_client import (
+            ApifyClient, build_actor_input, parse_actor_output,
+            check_budget_consumption, get_monthly_budget_inr
+        )
+        from scraper.data_mapper import map_apify_to_db_records
+    except ImportError as e:
+        logging.error(f"Failed to import apify_client: {e}")
+        raise
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
