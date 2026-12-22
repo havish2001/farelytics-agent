@@ -42,7 +42,7 @@ def fetch_fares_realtime(source: str, destination: str, journey_date: str,
         max_buses: Maximum buses to fetch
 
     Returns:
-        Dict with 'success', 'services', 'observations', 'message'
+        Dict with 'success', 'services', 'observations', 'message', 'raw_data'
     """
     api_token = os.getenv("APIFY_TOKEN")
     if not api_token:
@@ -50,14 +50,16 @@ def fetch_fares_realtime(source: str, destination: str, journey_date: str,
             "success": False,
             "services": [],
             "observations": [],
-            "message": "APIFY_TOKEN not configured"
+            "message": "APIFY_TOKEN not configured",
+            "raw_items": []
         }
 
     # Check budget
+    BUDGET_INR = int(os.getenv("MONTHLY_BUDGET_INR", "0"))
     if BUDGET_INR > 0:
         allowed, msg = check_budget_consumption(estimated_events=max_buses, monthly_budget_inr=BUDGET_INR)
         if not allowed:
-            return {"success": False, "services": [], "observations": [], "message": f"Budget exceeded: {msg}"}
+            return {"success": False, "services": [], "observations": [], "message": f"Budget exceeded: {msg}", "raw_items": []}
 
     try:
         client = ApifyClient(api_token)
@@ -71,21 +73,26 @@ def fetch_fares_realtime(source: str, destination: str, journey_date: str,
             max_items=max_buses,
         )
 
+        logger.info(f"Triggering Apify Actor for {source} -> {destination} on {journey_date}")
         response = client.trigger_actor(input_data=input_data)
 
         # Accept RUNNING, QUEUED, or READY as valid initial statuses
         if response.status not in ["RUNNING", "QUEUED", "READY"]:
+            logger.error(f"Actor failed to start: status={response.status}, error={response.error}")
             return {
                 "success": False,
                 "services": [],
                 "observations": [],
-                "message": f"Actor failed to start: {response.error}"
+                "message": f"Actor failed to start: {response.error}",
+                "raw_items": []
             }
 
         # Step 2: Poll for completion
         max_polls = 30  # ~5 minutes with 10s delay
         run_id = response.run_id
         dataset_id = response.dataset_id
+
+        logger.info(f"Actor triggered: run_id={run_id}, initial_status={response.status}")
 
         for poll_num in range(30):
             time.sleep(10)
@@ -95,37 +102,55 @@ def fetch_fares_realtime(source: str, destination: str, journey_date: str,
             data = run_status.get("data", run_status)
             status = data.get("status", "unknown")
 
-            logger.info(f"Actor poll: status={status}")
+            logger.info(f"Actor poll {poll_num + 1}: status={status}")
 
             if status in ["SUCCEEDED", "FAILED", "CANCELLED"]:
                 break
 
         # Step 3: Get dataset if run succeeded
         if status != "SUCCEEDED" or not dataset_id:
+            logger.error(f"Actor failed: status={status}, dataset_id={dataset_id}")
             return {
                 "success": False,
                 "services": [],
                 "observations": [],
-                "message": f"Actor failed: {status}"
+                "message": f"Actor failed: {status}",
+                "raw_items": []
             }
 
         # Step 4: Get dataset items
-        items = client.get_dataset_items(dataset_id=dataset_id, limit=max_buses * 2)
+        logger.info(f"Fetching dataset items from dataset_id={dataset_id}")
+        items = client.get_dataset_items(dataset_id=dataset_id, limit=max_buses * 3)
+
+        logger.info(f"Retrieved {len(items)} raw items from Apify")
+
+        # Log first few items for debugging
+        for i, item in enumerate(items[:3]):
+            logger.info(f"Raw item {i}: keys={list(item.keys())}, sample={str(item)[:200]}")
 
         if not items:
             return {
                 "success": True,
                 "services": [],
                 "observations": [],
-                "message": "No data returned from Apify (no buses found for this route/date)"
+                "message": "No data returned from Apify (no buses found for this route/date)",
+                "raw_items": []
             }
 
         # Step 5: Parse and map to our schema
         records = parse_actor_output(items)
 
+        logger.info(f"Parsed {len(records)} normalized records from Apify")
+
+        # Log parsed records for debugging
+        for i, rec in enumerate(records[:3]):
+            logger.info(f"Parsed record {i}: operator={rec.operator}, fare={rec.fare}, seats={rec.available_seats}")
+
         # Map to database records
         temp_route_id = f"search_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        new_services, new_observations, skipped = map_apify_to_db_records(records, temp_route_id)
+        new_services, new_observations, skipped = map_apify_to_db_records(records, "temp_route")
+
+        logger.info(f"Mapped to {len(new_services)} services, {len(new_observations)} observations, {len(skipped)} skipped")
 
         # Convert to serializable format
         services_data = []
@@ -151,28 +176,32 @@ def fetch_fares_realtime(source: str, destination: str, journey_date: str,
                 "apify_run_id": obs.get("apify_run_id", ""),
             })
 
-        # Budget tracking
-        if BUDGET_INR > 0:
-            allowed, msg = check_budget_consumption(estimated_events=len(items), monthly_budget_inr=BUDGET_INR)
-            budget_msg = msg if not allowed else f"Budget OK: {msg}"
-        else:
-            budget_msg = "Budget unlimited"
-
         return {
             "success": True,
             "services": services_data,
             "observations": observations_data,
-            "message": f"Fetched {len(services_data)} services, {len(observations_data)} observations. {budget_msg}",
-            "run_id": run_id
+            "message": f"Fetched {len(services_data)} services, {len(observations_data)} observations",
+            "raw_items": items,
+            "parsed_records": [
+                {
+                    "operator": r.operator,
+                    "fare": r.fare,
+                    "seats": r.available_seats,
+                    "bus_type": r.bus_type,
+                    "departure": r.departure_time,
+                    "arrival": r.arrival_time
+                } for r in records
+            ]
         }
 
     except Exception as e:
-        logger.error(f"Error fetching from Apify: {e}")
+        logger.error(f"Error fetching from Apify: {e}", exc_info=True)
         return {
             "success": False,
             "services": [],
             "observations": [],
-            "message": f"Error: {str(e)}"
+            "message": f"Error: {str(e)}",
+            "raw_items": []
         }
 
 

@@ -498,18 +498,53 @@ def render_results_page():
     route_id = matching.iloc[0]['id']
     st.session_state.selected_route_id = route_id
 
-    # Fetch services
-    services_df = fetch_services(route_id)
+    # ===== REAL-TIME FETCH SECTION =====
+    st.markdown("---")
+    col_fetch1, col_fetch2 = st.columns([3, 1])
+    with col_fetch1:
+        st.info("🚌 Showing cached data. Click 'Fetch Live' to get real-time fares from redBus via Apify.")
+    with col_fetch2:
+        if st.button("🔄 Fetch Live Data from redBus", type="primary", use_container_width=True):
+            with st.spinner("Fetching real-time fares from redBus via Apify... (takes ~30-60 seconds)"):
+                with st.status("Fetching live data...", expanded=True) as status:
+                    st.write("🔄 Triggering Apify Actor...")
+                    result = fetch_and_store_fares(source, destination, journey_date)
 
-    if services_df.empty:
-        st.info("🚌 No bus services found yet. The monitoring runs every 2 hours. Check back soon!")
-        st.caption("GitHub Actions runs every 2 hours to fetch latest fares from redBus via Apify")
-        return
+                    if result["success"]:
+                        status.update(label="✅ Fetch complete!", state="complete")
+                        st.success(f"✅ {result.get('message', 'Data fetched and stored')}")
+                        if result.get("raw_items"):
+                            st.info(f"📦 Raw items from Apify: {len(result.get('raw_items', []))}")
+                        if result.get("parsed_records"):
+                            st.info(f"📋 Parsed records: {len(result.get('parsed_records', []))}")
+                        st.cache_data.clear()
+                        st.rerun()
+                    else:
+                        status.update(label="❌ Fetch failed", state="error")
+                        st.error(f"❌ Fetch failed: {result.get('message', 'Unknown error')}")
+                        if result.get("raw_items") is not None:
+                            st.info(f"Raw items returned: {len(result.get('raw_items', []))}")
 
-    # Fetch data
-    service_ids = services_df['id'].tolist()
-    obs_df = fetch_observations(service_ids)
-    rec_df = fetch_recommendations(service_ids)
+    st.markdown("---")
+
+    # ===== DEBUG: Show what's in database =====
+    with st.expander("🔧 Debug: Database State"):
+        # Check services in DB for this route
+        debug_services = fetch_services(route_id)
+        st.write(f"Route ID: {route_id}")
+        st.write(f"Services in DB: {len(debug_services)}")
+        if not debug_services.empty:
+            st.dataframe(debug_services[['id', 'operator_name', 'service_identifier', 'bus_type', 'departure_time']], hide_index=True)
+        else:
+            st.warning("No services found in database for this route")
+
+        # Check observations
+        if not debug_services.empty:
+            service_ids = debug_services['id'].tolist()
+            debug_obs = fetch_observations(service_ids)
+            st.write(f"Observations: {len(debug_obs)}")
+            if not debug_obs.empty:
+                st.dataframe(debug_obs[['bus_service_id', 'fare', 'available_seats', 'observed_at']].head(10), hide_index=True)
 
     # ===== FILTERS & SORT =====
     st.markdown("### 🔍 Filters & Sort")
