@@ -1,0 +1,15 @@
+{
+  "generated_at": "2026-12-26T18:43:33.597054Z",
+  "count": 1,
+  "recommendations": [
+    {
+      "id": "f485687f-b93b-4c06-99d9-ab783d1e740c",
+      "bus_service_id": "193bebb6-1804-40f2-aaf1-c476c84354ee",
+      "current_fare": 1100.0,
+      "recommendation": "BOOK NOW",
+      "reason": "Price dropped significantly, favorable booking opportunity",
+      "confidence": 75,
+      "created_at": "2026-12-22T13:48:24.227645+00:00"
+    }
+  ]
+}

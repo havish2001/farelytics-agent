@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-12-26T18:43:33.453170Z",
+  "count": 12,
+  "observations": [
+    {
+      "id": "b826aa98-6a8c-42eb-83e0-29ef1dff3737",
+      "bus_service_id": "193bebb6-1804-40f2-aaf1-c476c84354ee",
+      "fare": 1100.0,
+      "available_seats": 12,
+      "rating": 4.5,
+      "observed_at": "2026-12-22T20:00:00+00:00",
+      "apify_run_id": "test_run_124"
+    },
+    {
+      "id": "290e6514-45e5-4ed8-9c78-b9c04698769d",
+      "bus_service_id": "193bebb6-1804-40f2-aaf1-c476c84354ee",
+      "fare": 1200.0,
+      "available_seats": 15,
+      "rating": 4.5,
+      "observed_at": "2026-12-22T19:00:00+00:00",
+      "apify_run_id": "test_run_123"
+    },
+    {
+      "id": "b422391e-6bae-4343-9e7d-8ae6a53a4a49",
+      "bus_service_id": "440150ff-cb9d-4330-9324-b9f61422e75f",
+      "fare": 1250.0,
+      "available_seats": 10,
+      "rating": 4.2,
+      "observed_at": "2026-12-22T14:59:33.280022+00:00",
+      "apify_run_id": "demo_run_004"
+    },
+    {
+      "id": "3f1f3029-3ae5-410c-a7b3-362c8a1f9a65",
+      "bus_service_id": "440150ff-cb9d-4330-9324-b9f61422e75f",
+      "fare": 1150.0,
+      "available_seats": 15,
+      "rating": 4.2,
+      "observed_at": "2026-12-22T14:58:50.760586+00:00",
+      "apify_run_id": "demo_run_002"
+    },
+    {
+      "id": "d4928757-864b-4e0e-b69d-c7b11afac762",
+      "bus_service_id": "94647a7c-f694-4ee7-8dca-01849d570b9f",
+      "fare": 1200.0,
+      "available_seats": 10,
+      "rating": 4.1,
+      "observed_at": "2026-12-22T13:56:21.619676+00:00",
+      "apify_run_id": "run_005"
+    },
+    {
+      "id": "cd3437bd-d829-42e0-a0b4-dec2c445ea49",
+      "bus_service_id": "94647a7c-f694-4ee7-8dca-01849d570b9f",
+      "fare": 1250.0,
+      "available_seats": 12,
+      "rating": 4.2,
+      "observed_at": "2026-12-22T13:56:21.192264+00:00",
+      "apify_run_id": "run_004"
+    },
+    {
+      "id": "1d1c12f0-8e2a-4220-b8ee-3262df9288d4",
+      "bus_service_id": "94647a7c-f694-4ee7-8dca-01849d570b9f",
+      "fare": 1300.0,
+      "available_seats": 15,
+      "rating": 4.3,
+      "observed_at": "2026-12-22T13:56:20.889228+00:00",
+      "apify_run_id": "run_003"
+    },
+    {
+      "id": "faecba2c-97f5-433a-8abb-c19ba6bb36a3",
+      "bus_service_id": "94647a7c-f694-4ee7-8dca-01849d570b9f",
+      "fare": 1350.0,
+      "available_seats": 18,
+      "rating": 4.4,
+      "observed_at": "2026-12-22T13:56:20.582642+00:00",
+      "apify_run_id": "run_002"
+    },
+    {
+      "id": "2bcbd896-3784-4300-a9be-a458bdd1be7f",
+      "bus_service_id": "94647a7c-f694-4ee7-8dca-01849d570b9f",
+      "fare": 1400.0,
+      "available_seats": 20,
+      "rating": 4.5,
+      "observed_at": "2026-12-22T13:56:20.242876+00:00",
+      "apify_run_id": "run_001"
+    },
+    {
+      "id": "eae9a112-415b-4c5e-b077-d2fde856b0bc",
+      "bus_service_id": "ce6d4df2-4ce7-46db-aba6-4b9843f2f7d5",
+      "fare": 1400.0,
+      "available_seats": 20,
+      "rating": 4.5,
+      "observed_at": "2026-12-22T13:53:09.401075+00:00",
+      "apify_run_id": "run_001"
+    },
+    {
+      "id": "8d6685f0-9222-445a-8a3b-0ea14a3d0525",
+      "bus_service_id": "440150ff-cb9d-4330-9324-b9f61422e75f",
+      "fare": 1400.0,
+      "available_seats": 20,
+      "rating": 4.2,
+      "observed_at": "2026-12-21T20:00:00+00:00",
+      "apify_run_id": "demo_run_001"
+    },
+    {
+      "id": "e4776c72-8868-488b-a7de-afb4762beed1",
+      "bus_service_id": "440150ff-cb9d-4330-9324-b9f61422e75f",
+      "fare": 1450.0,
+      "available_seats": 25,
+      "rating": 4.2,
+      "observed_at": "2026-12-19T14:59:12.338355+00:00",
+      "apify_run_id": "demo_run_003"
+    }
+  ]
+}
