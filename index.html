@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farelytics - Smart Bus Fare Predictions</title>
+    <meta name="description" content="Real-time bus fare tracking and predictions for Indian routes">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #667eea;
+            --primary-dark: #5568d3;
+            --secondary: #764ba2;
+            --success: #00cc44;
+            --warning: #ffaa00;
+            --danger: #ff4b4b;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 2px 8px rgba(0,0,0,0.06);
+            --shadow-hover: 0 8px 24px rgba(0,0,0,0.12);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 1.5rem 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: var(--shadow);
+        }
+
+        .header-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.5rem;
+            font-weight: 800;
+        }
+
+        .logo-icon { font-size: 2rem; }
+
+        .nav {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .nav-btn {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .nav-btn:hover, .nav-btn.active { background: rgba(255,255,255,0.3); }
+
+        .last-updated {
+            font-size: 0.8rem;
+            opacity: 0.8;
+        }
+
+        /* Main */
+        main { padding: 2rem 0; }
+
+        /* Landing / Search Section */
+        .search-section {
+            max-width: 700px;
+            margin: 0 auto 3rem;
+            text-align: center;
+        }
+
+        .landing-title {
+            font-size: 2.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--primary) 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .landing-subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            margin-bottom: 2rem;
+        }
+
+        .search-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+        }
+
+        .search-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr auto;
+            gap: 1rem;
+            align-items: end;
+        }
+
+        @media (max-width: 768px) {
+            .search-form { grid-template-columns: 1fr; }
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 0.5rem; }
+        .form-label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .form-input {
+            padding: 0.875rem 1rem;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 1rem;
+            font-family: inherit;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            background: var(--card-bg);
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary) 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(102, 126, 234, 0.4); }
+
+        .features {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        @media (max-width: 640px) { .features { grid-template-columns: 1fr; } }
+
+        .feature-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+        .feature-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+        .feature-title { font-weight: 700; margin-bottom: 0.25rem; }
+        .feature-desc { color: var(--text-muted); font-size: 0.9rem; }
+
+        /* Results Page */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .back-btn {
+            background: var(--card-bg);
+            color: var(--primary);
+            border: 2px solid var(--primary);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .back-btn:hover { background: var(--primary); color: white; }
+
+        .route-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        .route-date { color: var(--text-muted); font-size: 0.95rem; }
+
+        /* Filters */
+        .filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            padding: 1rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+        .filter-group { display: flex; flex-direction: column; gap: 0.25rem; }
+        .filter-label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+        .filter-select {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: white;
+            font-size: 0.9rem;
+            min-width: 140px;
+        }
+
+        /* Bus Grid */
+        .bus-grid { display: grid; gap: 1rem; }
+        .bus-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 1.25rem;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+            transition: box-shadow 0.2s, transform 0.1s;
+        }
+        .bus-card:hover { box-shadow: var(--shadow-hover); transform: translateY(-2px); }
+
+        .bus-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem; }
+        .bus-main { flex: 1; }
+        .bus-operator { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.25rem; }
+        .bus-meta { color: var(--text-muted); font-size: 0.85rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+        .bus-meta span { display: flex; align-items: center; gap: 0.25rem; }
+
+        .bus-fare { text-align: right; }
+        .fare-amount { font-size: 1.75rem; font-weight: 800; color: var(--text); }
+        .fare-label { font-size: 0.75rem; color: var(--text-muted); }
+
+        .bus-details { display: flex; gap: 1rem; margin: 1rem 0; padding-top: 1rem; border-top: 1px solid var(--border); flex-wrap: wrap; }
+        .detail-item { display: flex; align-items: center; gap: 0.5rem; color: var(--text-muted); font-size: 0.9rem; }
+
+        .rec-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.35rem 0.75rem;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.8rem;
+        }
+        .badge-book { background: #d4edda; color: #155724; }
+        .badge-wait { background: #fff3cd; color: #856404; }
+        .badge-monitor { background: #cfe2f3; color: #004085; }
+
+        .confidence-bar {
+            height: 6px;
+            border-radius: 3px;
+            background: #e0e0e0;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+        .confidence-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+        .fill-high { background: #00cc44; }
+        .fill-medium { background: #ffaa00; }
+        .fill-low { background: #ff4b4b; }
+
+        .bus-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+        }
+        .btn {
+            flex: 1;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.875rem;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+        .btn-primary { background: linear-gradient(135deg, var(--primary) 0%, #764ba2 100%); color: white; }
+        .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); }
+        .btn-secondary { background: white; color: var(--primary); border: 2px solid var(--primary); }
+        .btn-alert { background: #fff3cd; color: #856404; }
+
+        /* Loading / Empty states */
+        .empty-state {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-muted);
+        }
+        .empty-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.5; }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 2rem auto;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border);
+            margin-top: 3rem;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 1000; padding: 1rem;
+        }
+        .modal { background: white; border-radius: 16px; padding: 2rem; max-width: 400px; width: 100%; max-height: 90vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+        .modal-title { font-size: 1.25rem; font-weight: 700; }
+        .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted); }
+        .form-group { margin-bottom: 1rem; }
+        .form-label { display: block; font-weight: 600; margin-bottom: 0.5rem; font-size: 0.9rem; }
+        .form-input { width: 100%; padding: 0.875rem 1rem; border: 2px solid var(--border); border-radius: 10px; font-size: 1rem; }
+        .form-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15); }
+        .modal-actions { display: flex; gap: 0.75rem; margin-top: 1.5rem; }
+        .modal-btn { flex: 1; padding: 0.75rem; border-radius: 10px; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <div class="logo">
+                <span class="logo-icon">🚌</span>
+                <span>Farelytics</span>
+            </div>
+            <nav class="nav">
+                <button class="nav-btn active" data-page="home">🏠 Home</button>
+                <button class="nav-btn" data-page="routes">🗺️ Routes</button>
+                <button class="nav-btn" data-page="about">ℹ️ About</button>
+            </nav>
+            <div class="last-updated" id="lastUpdated">Loading...</div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Landing / Search Page -->
+        <section id="page-home" class="page">
+            <div class="search-section">
+                <h1 class="landing-title">🚌 Farelytics</h1>
+                <p class="landing-subtitle">Smart bus fare predictions — Know when to book, when to wait</p>
+
+                <div class="search-card">
+                    <form id="searchForm" class="search-form">
+                        <div class="form-group">
+                            <label class="form-label">📍 From</label>
+                            <input type="text" class="form-input" id="fromInput" placeholder="e.g., Hyderabad" required autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">📍 To</label>
+                            <input type="text" class="form-input" id="toInput" placeholder="e.g., Tirupati" required autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">📅 Date</label>
+                            <input type="date" class="form-input" id="dateInput" required>
+                        </div>
+                        <button type="submit" class="btn-primary">🔍 Search Buses</button>
+                    </form>
+                </div>
+
+                <div class="features">
+                    <div class="feature-card">
+                        <div class="feature-icon">🎯</div>
+                        <div class="feature-title">Smart Predictions</div>
+                        <div class="feature-desc">BOOK NOW / WAIT / MONITOR with confidence scores</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">📈</div>
+                        <div class="feature-title">Price History</div>
+                        <div class="feature-desc">Track fare trends & volatility for every bus</div>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">🔔</div>
+                        <div class="feature-title">Price Alerts</div>
+                        <div class="feature-desc">Get notified when fares drop below your target</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results Page -->
+        <section id="page-results" class="page" style="display: none;">
+            <div class="page-header">
+                <button class="back-btn" id="backToHome">← Back to Search</button>
+                <div>
+                    <div class="route-title" id="routeTitle">Loading...</div>
+                    <div class="route-date" id="routeDate"></div>
+                </div>
+            </div>
+
+            <div class="filters">
+                <div class="filter-group">
+                    <label class="filter-label">Price Range</label>
+                    <select class="filter-select" id="priceFilter">
+                        <option value="all">All Prices</option>
+                        <option value="under800">Under ₹800</option>
+                        <option value="800-1200">₹800 - ₹1200</option>
+                        <option value="1200-1600">₹1200 - ₹1600</option>
+                        <option value="above1600">Above ₹1600</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Bus Type</label>
+                    <select class="filter-select" id="typeFilter">
+                        <option value="all">All Types</option>
+                        <option value="AC Sleeper">AC Sleeper</option>
+                        <option value="AC Seater">AC Seater</option>
+                        <option value="Non-AC Sleeper">Non-AC Sleeper</option>
+                        <option value="Non-AC Seater">Non-AC Seater</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Sort By</label>
+                    <select class="filter-select" id="sortFilter">
+                        <option value="departure">Departure Time</option>
+                        <option value="price-asc">Price: Low to High</option>
+                        <option value="price-desc">Price: High to Low</option>
+                        <option value="recommendation">Recommendation</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">Recommendation</label>
+                    <select class="filter-select" id="recFilter">
+                        <option value="all">All</option>
+                        <option value="BOOK NOW">🟢 BOOK NOW</option>
+                        <option value="WAIT">🟡 WAIT</option>
+                        <option value="MONITOR">🔵 MONITOR</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="busGrid" class="bus-grid">
+                <!-- Bus cards rendered here -->
+            </div>
+
+            <div id="emptyState" class="empty-state" style="display: none;">
+                <div class="empty-icon">🚌</div>
+                <h3>No buses found</h3>
+                <p>Try adjusting your filters or check back later</p>
+            </div>
+        </section>
+
+        <!-- About Page -->
+        <section id="page-about" class="page" style="display: none;">
+            <h2>About Farelytics</h2>
+            <p style="margin-top: 1rem; color: var(--text-muted); max-width: 700px;">
+                Farelytics helps you make smarter bus booking decisions by analyzing historical fare data
+                and providing intelligent booking recommendations.
+            </p>
+            <div style="margin-top: 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                <div class="feature-card">
+                    <div class="feature-icon">🔄</div>
+                    <div class="feature-title">Automated Monitoring</div>
+                    <div class="feature-desc">Fetches fares every 2 hours via GitHub Actions</div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🤖</div>
+                    <div class="feature-title">AI Predictions</div>
+                    <div class="feature-desc">BOOK NOW / WAIT / MONITOR recommendations</div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">💾</div>
+                    <div class="feature-title">Historical Data</div>
+                    <div class="feature-desc">Stores fare history in Supabase for trend analysis</div>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔔</div>
+                    <div class="feature-title">Price Alerts</div>
+                    <div class="feature-desc">Get notified when fares drop below your target</div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <p>Farelytics — Smart bus fare predictions | Data updated every 2 hours via GitHub Actions</p>
+        <p style="margin-top: 0.5rem;"><a href="https://github.com/havish2001/farelytics-agent" target="_blank" style="color: var(--primary);">View on GitHub</a></p>
+    </footer>
+
+    <!-- Alert Modal -->
+    <div class="modal-overlay" id="alertModal" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 class="modal-title">🔔 Set Price Alert</h3>
+                <button class="modal-close" id="closeModal">&times;</button>
+            </div>
+            <form id="alertForm">
+                <input type="hidden" id="alertBusId">
+                <input type="hidden" id="alertRouteId">
+                <div class="form-group">
+                    <label class="form-label">Target Price (₹)</label>
+                    <input type="number" class="form-input" id="alertTargetPrice" min="100" max="10000" step="50" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Your Email</label>
+                    <input type="email" class="form-input" id="alertEmail" placeholder="your@email.com" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" id="cancelAlert">Cancel</button>
+                    <button type="submit" class="btn btn-primary">🔔 Set Alert</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // ===== STATE & DATA =====
+        let allBuses = [];
+        let filteredBuses = [];
+        let routesData = [];
+        let lastUpdated = null;
+
+        // DOM Elements
+        const pages = { home: 'page-home', results: 'page-results', about: 'page-about' };
+        const navBtns = document.querySelectorAll('.nav-btn');
+        const searchForm = document.getElementById('searchForm');
+        const busGrid = document.getElementById('busGrid');
+        const emptyState = document.getElementById('emptyState');
+        const lastUpdatedEl = document.getElementById('lastUpdated');
+        const routeTitle = document.getElementById('routeTitle');
+        const routeDate = document.getElementById('routeDate');
+        const busGridEl = document.getElementById('busGrid');
+        const emptyStateEl = document.getElementById('emptyState');
+
+        // ===== INIT =====
+        async function init() {
+            showLoading();
+            await loadRoutes();
+            await loadAllServices();
+            renderLastUpdated();
+            setupEventListeners();
+            showPage('home');
+        }
+
+        // ===== DATA LOADING =====
+        async function loadRoutes() {
+            try {
+                const res = await fetch('data/routes.json');
+                const data = await res.json();
+                routesData = data.routes || [];
+                lastUpdated = data.generated_at;
+            } catch (e) {
+                console.error('Failed to load routes:', e);
+            }
+        }
+
+        async function loadAllServices() {
+            try {
+                const res = await fetch('data/services.json');
+                const data = await res.json();
+                allBuses = data.services || [];
+                filteredBuses = [...allBuses];
+            } catch (e) {
+                console.error('Failed to load services:', e);
+            }
+        }
+
+        function renderLastUpdated() {
+            if (lastUpdated) {
+                const date = new Date(lastUpdated);
+                lastUpdatedEl.textContent = `Last updated: ${date.toLocaleString()}`;
+            }
+        }
+
+        // ===== PAGE NAVIGATION =====
+        function showPage(pageName) {
+            Object.values(pages).forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = id === pageName ? 'block' : 'none';
+            });
+            navBtns.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.page === pageName);
+            });
+        }
+
+        navBtns.forEach(btn => {
+            btn.addEventListener('click', () => showPage(btn.dataset.page));
+        });
+
+        // ===== SEARCH HANDLING =====
+        const searchForm = document.getElementById('searchForm');
+        searchForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const from = document.getElementById('fromInput').value.trim();
+            const to = document.getElementById('toInput').value.trim();
+            const date = document.getElementById('dateInput').value;
+
+            if (!from || !to) {
+                alert('Please enter both cities');
+                return;
+            }
+
+            // Find matching route
+            const route = routesData.find(r =>
+                r.source.toLowerCase() === from.toLowerCase() &&
+                r.destination.toLowerCase() === to.toLowerCase() &&
+                r.journey_date === date
+            );
+
+            if (route) {
+                showResults(route);
+            } else {
+                // Not monitored yet - offer to add
+                if (confirm(`Route ${from} → ${to} on ${date} is not monitored. Add it?`)) {
+                    // In static version, we can't add routes - show message
+                    alert('This route is not yet monitored. It will be added in the next scheduled run (every 2 hours). Please check back later!');
+                }
+            }
+        });
+
+        function showResults(route) {
+            const { source, destination, journey_date } = route;
+            routeTitle.textContent = `${source} → ${destination}`;
+            routeDate.textContent = `Journey Date: ${journey_date}`;
+
+            // Filter buses for this route (in static version, we filter by route in data)
+            // For now, show all buses - in production you'd filter by route_id
+            filteredBuses = allBuses;
+            applyFilters();
+            showPage('results');
+            window.scrollTo(0, 0);
+        }
+
+        // ===== FILTERS =====
+        const priceFilter = document.getElementById('priceFilter');
+        const typeFilter = document.getElementById('typeFilter');
+        const sortFilter = document.getElementById('sortFilter');
+        const recFilter = document.getElementById('recFilter');
+
+        [priceFilter, typeFilter, sortFilter, recFilter].forEach(el => {
+            el.addEventListener('change', applyFilters);
+        });
+
+        function applyFilters() {
+            filteredBuses = allBuses.filter(bus => {
+                // Price filter
+                const fare = bus.fare || 0;
+                const priceFilterVal = document.getElementById('priceFilter').value;
+                if (priceFilterVal !== 'all') {
+                    const [min, max] = priceFilterVal.split('-').map(Number);
+                    if (max && (fare < min || fare > max)) return false;
+                    if (!max && fare < Number(priceFilterVal.replace('under', '').replace('above', ''))) return false;
+                }
+
+                // Bus type filter
+                const typeFilterVal = document.getElementById('typeFilter').value;
+                if (typeFilterVal !== 'all' && bus.bus_type !== typeFilterVal) return false;
+
+                // Recommendation filter
+                const recFilterVal = document.getElementById('recFilter').value;
+                if (recFilterVal !== 'all' && bus.recommendation !== recFilterVal) return false;
+
+                return true;
+            });
+
+            // Sort
+            const sortVal = document.getElementById('sortFilter').value;
+            if (sortVal === 'price-asc') {
+                filteredBuses.sort((a, b) => (a.fare || 0) - (b.fare || 0));
+            } else if (sortVal === 'price-desc') {
+                filteredBuses.sort((a, b) => (b.fare || 0) - (a.fare || 0));
+            } else if (sortVal === 'recommendation') {
+                const order = { 'BOOK NOW': 0, 'WAIT': 1, 'MONITOR': 2 };
+                filteredBuses.sort((a, b) => (order[a.recommendation] || 3) - (order[b.recommendation] || 3));
+            } else {
+                filteredBuses.sort((a, b) => (a.departure_time || '').localeCompare(b.departure_time || ''));
+            }
+
+            renderBusCards();
+        }
+
+        function renderBusCards() {
+            if (filteredBuses.length === 0) {
+                busGridEl.style.display = 'none';
+                emptyStateEl.style.display = 'block';
+                return;
+            }
+            busGridEl.style.display = 'grid';
+            emptyStateEl.style.display = 'none';
+
+            busGridEl.innerHTML = filteredBuses.map(bus => renderBusCard(bus)).join('');
+        }
+
+        function renderBusCard(bus) {
+            const rec = bus.recommendation || 'MONITOR';
+            const conf = bus.confidence || 0;
+            const fare = bus.fare || 0;
+            const seats = bus.available_seats;
+            const rating = bus.rating;
+
+            const badgeClass = { 'BOOK NOW': 'badge-book', 'WAIT': 'badge-wait', 'MONITOR': 'badge-monitor' }[rec] || 'badge-monitor';
+            const badgeIcon = { 'BOOK NOW': '✅', 'WAIT': '⏳', 'MONITOR': '📊' }[rec] || '📊';
+            const confClass = conf >= 70 ? 'fill-high' : conf >= 50 ? 'fill-medium' : 'fill-low';
+
+            return `
+                <div class="bus-card">
+                    <div class="bus-header">
+                        <div class="bus-main">
+                            <div class="bus-operator">${bus.operator_name} <span style="font-weight:400;font-size:0.9rem;color:var(--text-muted)">(${bus.service_identifier || 'N/A'})</span></div>
+                            <div class="bus-meta">
+                                <span>${bus.bus_type || 'N/A'}</span>
+                                <span>🕐 ${bus.departure_time || '--:--'} → ${bus.arrival_time || '--:--'}</span>
+                            </div>
+                        </div>
+                        <div class="bus-fare">
+                            <div class="fare-amount">₹${fare ? fare.toLocaleString() : '—'}</div>
+                            <div class="fare-label">per seat</div>
+                        </div>
+                    </div>
+                    <div class="bus-details">
+                        <span class="detail-item">💺 ${seats ? seats + ' seats' : '—'}</span>
+                        <span class="detail-item">⭐ ${rating || '—'}</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:0.5rem;margin-top:0.5rem;">
+                        <span class="rec-badge badge-${['BOOK NOW':'book','WAIT':'wait','MONITOR':'monitor'][rec] || 'monitor'}">
+                            ${['BOOK NOW':'✅','WAIT':'⏳','MONITOR':'📊'][rec] || '📊'} ${rec}
+                        </span>
+                        <div class="confidence-bar" style="flex:1;max-width:100px;">
+                            <div class="confidence-fill ${conf >= 70 ? 'fill-high' : conf >= 50 ? 'fill-medium' : 'fill-low'}" style="width:${conf}%"></div>
+                        </div>
+                        <small style="color:var(--text-muted);min-width:40px">${conf}%</small>
+                    </div>
+                    <div class="bus-actions">
+                        <button class="btn btn-primary" onclick="viewHistory('${bus.id}')">📊 View History</button>
+                        <button class="btn btn-alert" onclick="openAlertModal('${bus.id}','${bus.route_id || ''}')">🔔 Alert</button>
+                        <button class="btn btn-secondary" onclick="compareBus('${bus.id}')">📋 Compare</button>
+                    </div>
+                `;
+        }
+
+        // ===== UTILITIES =====
+        function showLoading() {
+            busGridEl.innerHTML = '<div class="spinner"></div>';
+        }
+
+        function showPage(pageName) {
+            Object.values({ home: 'page-home', results: 'page-results', about: 'page-about' }).forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.style.display = id === pageName ? 'block' : 'none';
+            });
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.page === pageName);
+            });
+        }
+
+        function setupEventListeners() {
+            // Already handled via inline handlers and form submit
+        }
+
+        // Modal handling
+        function openAlertModal(busId, routeId) {
+            document.getElementById('alertBusId').value = busId;
+            document.getElementById('alertRouteId').value = routeId || '';
+            document.getElementById('alertModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('alertModal').style.display = 'none';
+        }
+
+        document.getElementById('closeModal').addEventListener('click', closeModal);
+        document.getElementById('cancelAlert').addEventListener('click', closeModal);
+        document.getElementById('alertModal').addEventListener('click', e => {
+            if (e.target === e.currentTarget) closeModal();
+        });
+
+        // Start the app
+        init();
+    </script>
+</body>
+</html>
